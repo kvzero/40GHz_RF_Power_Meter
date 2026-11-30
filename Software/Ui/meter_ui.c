@@ -15,6 +15,17 @@ enum {
     BAR_PITCH = 9,
     BAR_SEGMENT_WIDTH = 7,
     BAR_PEAK_WIDTH = 2,
+    BATTERY_CELLS = 4,
+    BATTERY_CELL_WIDTH = 5,
+    BATTERY_CELL_GAP = 1,
+    BATTERY_CELL_INSET = 3,
+    BATTERY_BODY_WIDTH = 2 * BATTERY_CELL_INSET + BATTERY_CELLS * BATTERY_CELL_WIDTH
+                         + (BATTERY_CELLS - 1) * BATTERY_CELL_GAP,
+    BATTERY_TERMINAL_WIDTH = 3,
+    BATTERY_ICON_WIDTH = BATTERY_BODY_WIDTH + BATTERY_TERMINAL_WIDTH,
+    BATTERY_ICON_HEIGHT = 16,
+    BATTERY_RIGHT_PAD = 5,
+    HEADER_BATTERY_GAP = 8,
     TOAST_MS = 1100,
     SPLASH_MS = 420,
     OVERLOAD_BG = 0xD92B2B,
@@ -28,6 +39,15 @@ typedef struct {
     float scale;
 } LinearRange;
 
+typedef enum { BATTERY_MARK_NONE, BATTERY_MARK_UNKNOWN, BATTERY_MARK_CHARGING } BatteryMark;
+
+typedef struct {
+    uint32_t outline;
+    uint32_t cell_color;
+    unsigned filled_cells;
+    BatteryMark mark;
+} BatteryIcon;
+
 static const LinearRange linear_ranges[] = {
     { "pW", 1.0e-12f }, { "nW", 1.0e-9f }, { "uW", 1.0e-6f },
     { "mW", 1.0e-3f }, { "W", 1.0f },
@@ -39,6 +59,7 @@ static struct {
     lv_obj_t *frequency;
     lv_obj_t *header_settings;
     lv_obj_t *battery;
+    BatteryIcon battery_icon;
     lv_obj_t *primary;
     lv_obj_t *unit;
     lv_obj_t *secondary;
@@ -93,6 +114,91 @@ static void format_linear(char *text, size_t size, float dbm, unsigned *index, b
     }
 }
 
+static void draw_charge_mark(lv_draw_ctx_t *draw, const lv_area_t *body, uint32_t foreground)
+{
+    /* Montserrat charge glyph stretched vertically, with one alpha nibble per pixel. */
+    static const uint8_t pixels[] = {
+        0x01, 0xBB, 0xBA, 0x10, 0x00,
+        0x05, 0xFF, 0xFE, 0x10, 0x00,
+        0x07, 0xFF, 0xFC, 0x00, 0x00,
+        0x08, 0xFF, 0xF8, 0x00, 0x00,
+        0x0A, 0xFF, 0xFB, 0x99, 0x30,
+        0x0C, 0xFF, 0xFF, 0xFF, 0x40,
+        0x0E, 0xFF, 0xFF, 0xFD, 0x10,
+        0x0B, 0xBB, 0xEF, 0xF6, 0x00,
+        0x00, 0x00, 0xCF, 0xD0, 0x00,
+        0x00, 0x00, 0xFF, 0x50, 0x00,
+        0x00, 0x03, 0xFC, 0x00, 0x00,
+        0x00, 0x06, 0xF5, 0x00, 0x00,
+        0x00, 0x09, 0xB1, 0x00, 0x00,
+        0x00, 0x05, 0x40, 0x00, 0x00,
+    };
+    static const lv_img_dsc_t glyph = {
+        .header = { .cf = LV_IMG_CF_ALPHA_4BIT, .w = 9, .h = 14 },
+        .data_size = sizeof(pixels),
+        .data = pixels,
+    };
+    static const lv_point_t outline_offsets[] = { {-1, 0}, {1, 0}, {0, -1}, {0, 1} };
+    const lv_coord_t x = body->x1 + (BATTERY_BODY_WIDTH - glyph.header.w) / 2;
+    const lv_coord_t y = body->y1 + (BATTERY_ICON_HEIGHT - glyph.header.h) / 2;
+    const lv_area_t mark = { x, y, x + glyph.header.w - 1, y + glyph.header.h - 1 };
+    lv_draw_img_dsc_t image;
+    lv_draw_img_dsc_init(&image);
+    image.recolor = lv_color_hex(foreground == UI_BLACK ? 0xFFD447 : UI_BLACK);
+    for (unsigned i = 0; i < sizeof(outline_offsets) / sizeof(outline_offsets[0]); ++i) {
+        lv_area_t outline = mark;
+        lv_area_move(&outline, outline_offsets[i].x, outline_offsets[i].y);
+        lv_draw_img(draw, &image, &outline, &glyph);
+    }
+    image.recolor = lv_color_hex(foreground);
+    lv_draw_img(draw, &image, &mark, &glyph);
+}
+
+static void draw_battery(lv_event_t *event)
+{
+    const BatteryIcon *icon = &ui.battery_icon;
+    lv_draw_ctx_t *draw = lv_event_get_draw_ctx(event);
+    lv_area_t bounds;
+    lv_obj_get_coords(lv_event_get_target(event), &bounds);
+
+    lv_draw_rect_dsc_t rect;
+    lv_draw_rect_dsc_init(&rect);
+    const lv_area_t body = {
+        bounds.x1, bounds.y1, bounds.x1 + BATTERY_BODY_WIDTH - 1, bounds.y2,
+    };
+    rect.bg_opa = LV_OPA_TRANSP;
+    rect.border_width = 2;
+    rect.border_color = lv_color_hex(icon->outline);
+    lv_draw_rect(draw, &rect, &body);
+
+    const lv_area_t terminal = { body.x2 + 1, bounds.y1 + 5, bounds.x2, bounds.y2 - 5 };
+    rect.border_width = 0;
+    rect.bg_opa = LV_OPA_COVER;
+    rect.bg_color = rect.border_color;
+    lv_draw_rect(draw, &rect, &terminal);
+
+    rect.bg_color = lv_color_hex(icon->cell_color);
+    for (unsigned cell = 0; cell < BATTERY_CELLS; ++cell) {
+        const lv_coord_t x = body.x1 + BATTERY_CELL_INSET + cell * (BATTERY_CELL_WIDTH + BATTERY_CELL_GAP);
+        const lv_area_t area = { x, body.y1 + 3, x + BATTERY_CELL_WIDTH - 1, body.y2 - 3 };
+        rect.bg_opa = cell < icon->filled_cells ? LV_OPA_COVER : LV_OPA_20;
+        lv_draw_rect(draw, &rect, &area);
+    }
+
+    if (icon->mark == BATTERY_MARK_CHARGING) {
+        draw_charge_mark(draw, &body, icon->outline);
+    } else if (icon->mark == BATTERY_MARK_UNKNOWN) {
+        lv_draw_label_dsc_t label;
+        lv_draw_label_dsc_init(&label);
+        label.font = &lv_font_montserrat_12;
+        label.align = LV_TEXT_ALIGN_CENTER;
+        label.color = rect.border_color;
+        const lv_coord_t y = body.y1 + (BATTERY_ICON_HEIGHT - label.font->line_height) / 2;
+        const lv_area_t mark_area = { body.x1 + 2, y, body.x2 - 2, body.y2 };
+        lv_draw_label(draw, &label, &mark_area, "--", NULL);
+    }
+}
+
 static void add_header(lv_obj_t *screen)
 {
     ui.header = ui_box(screen, 0, 0, ST7789_WIDTH, HEADER_HEIGHT, UI_AMBER);
@@ -105,9 +211,12 @@ static void add_header(lv_obj_t *screen)
     ui.frequency = ui_label(ui.header, "", &lv_font_montserrat_14, UI_BLACK);
     lv_obj_align(ui.frequency, LV_ALIGN_LEFT_MID, 54, 0);
     ui.header_settings = ui_label(ui.header, "", &lv_font_montserrat_12, UI_BLACK);
-    lv_obj_align(ui.header_settings, LV_ALIGN_RIGHT_MID, -28, 0);
-    ui.battery = ui_label(ui.header, LV_SYMBOL_BATTERY_3, &lv_font_montserrat_14, UI_BLACK);
-    lv_obj_align(ui.battery, LV_ALIGN_RIGHT_MID, -5, 0);
+    lv_obj_align(ui.header_settings, LV_ALIGN_RIGHT_MID,
+                 -(BATTERY_ICON_WIDTH + BATTERY_RIGHT_PAD + HEADER_BATTERY_GAP), 0);
+    ui.battery = ui_box(ui.header, 0, 0, BATTERY_ICON_WIDTH, BATTERY_ICON_HEIGHT, UI_BLACK);
+    lv_obj_set_style_bg_opa(ui.battery, LV_OPA_TRANSP, 0);
+    lv_obj_align(ui.battery, LV_ALIGN_RIGHT_MID, -BATTERY_RIGHT_PAD, 0);
+    lv_obj_add_event_cb(ui.battery, draw_battery, LV_EVENT_DRAW_MAIN, NULL);
 }
 
 static void add_readout(lv_obj_t *screen)
@@ -246,7 +355,38 @@ void meter_ui_init(void)
     lv_timer_set_repeat_count(lv_timer_create(hide_splash, SPLASH_MS, NULL), 1);
 }
 
-static void render_header(const MeterStatus *meter, bool overload)
+static void render_battery(BatteryStatus battery, uint32_t outline)
+{
+    /* Approximate loaded-voltage thresholds for a single 4.2 V LiPo cell. */
+    static const uint16_t min_cell_mv[BATTERY_CELLS] = { 3550, 3700, 3800, 3950 };
+    BatteryIcon icon = {
+        .outline = outline,
+        .cell_color = outline,
+        .mark = battery.voltage_valid ? BATTERY_MARK_NONE : BATTERY_MARK_UNKNOWN,
+    };
+
+    if (battery.voltage_valid) {
+        while (icon.filled_cells < BATTERY_CELLS &&
+               battery.millivolts >= min_cell_mv[icon.filled_cells]) {
+            ++icon.filled_cells;
+        }
+    }
+    if (battery.external_power) {
+        icon.cell_color = outline == UI_BLACK ? 0x176C36 : 0x82E694;
+        if (battery.charging) {
+            icon.mark = BATTERY_MARK_CHARGING;
+        }
+    }
+
+    const BatteryIcon *previous = &ui.battery_icon;
+    if (icon.outline != previous->outline || icon.cell_color != previous->cell_color ||
+        icon.filled_cells != previous->filled_cells || icon.mark != previous->mark) {
+        ui.battery_icon = icon;
+        lv_obj_invalidate(ui.battery);
+    }
+}
+
+static void render_header(const MeterStatus *meter, bool overload, BatteryStatus battery)
 {
     char text[32];
     const uint32_t background = overload ? OVERLOAD_BG : meter->hold ? 0x141414 : UI_AMBER;
@@ -255,7 +395,7 @@ static void render_header(const MeterStatus *meter, bool overload)
     ui_foreground(ui.badge, overload || meter->hold ? UI_TEXT : UI_AMBER);
     ui_foreground(ui.frequency, foreground);
     ui_foreground(ui.header_settings, foreground);
-    ui_foreground(ui.battery, foreground);
+    render_battery(battery, foreground);
     ui_text(ui.badge, overload ? "OVLD" : meter->hold ? "HOLD" : "RUN");
 
     const unsigned frequency = meter->frequency_10mhz;
@@ -336,11 +476,11 @@ static void render_trend(const MeterStatus *meter, bool overload)
     }
 }
 
-void meter_ui_render(AcquisitionTemperature temperature)
+void meter_ui_render(AcquisitionTemperature temperature, BatteryStatus battery)
 {
     const MeterStatus *meter = meter_status();
     const bool overload = meter->probe_dbm > METER_RANGE_MAX_DBM;
-    render_header(meter, overload);
+    render_header(meter, overload, battery);
     render_readout(meter, overload);
     render_tiles(meter, temperature);
 

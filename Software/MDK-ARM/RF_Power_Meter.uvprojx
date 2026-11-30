@@ -2080,6 +2080,11 @@
               <FilePath>../Bsp/ads1220.c</FilePath>
             </File>
             <File>
+              <FileName>battery.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Bsp/battery.c</FilePath>
+            </File>
+            <File>
               <FileName>board.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Bsp/board.c</FilePath>

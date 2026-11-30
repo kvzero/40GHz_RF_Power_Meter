@@ -1,5 +1,6 @@
 #include "meter_task.h"
 #include "acquisition.h"
+#include "battery.h"
 #include "board.h"
 #include "cmsis_os2.h"
 #include "lvgl.h"
@@ -25,7 +26,7 @@ static void run_meter(void *argument)
     meter_demo_init();
     lvgl_port_init();
     meter_ui_init();
-    meter_ui_render(acquisition_temperature());
+    meter_ui_render(acquisition_temperature(), battery_poll(HAL_GetTick()));
     lv_refr_now(NULL);
     st7789_set_backlight(DEFAULT_BACKLIGHT_PERCENT);
 
@@ -36,6 +37,7 @@ static void run_meter(void *argument)
     for (;;) {
         const uint32_t now_ms = HAL_GetTick();
         const uint16_t pressed = board_keys_pressed(now_ms);
+        const BatteryStatus battery = battery_poll(now_ms);
         for (BoardKey key = BOARD_KEY_UP; key < BOARD_KEY_COUNT; ++key) {
             if ((pressed & (1U << key)) == 0) {
                 continue;
@@ -75,7 +77,7 @@ static void run_meter(void *argument)
             meter_ui_show_message("ZERO CAL COMPLETE", 1100);
         }
         if (pressed != 0 || sample_due || zero_completed) {
-            meter_ui_render(acquisition_temperature());
+            meter_ui_render(acquisition_temperature(), battery);
         }
         lv_timer_handler();
         osDelay(KEY_SCAN_MS);

@@ -2,6 +2,7 @@
 #define METER_UI_H
 
 #include "acquisition.h"
+#include "battery.h"
 #include "board.h"
 
 typedef enum {
@@ -13,7 +14,7 @@ typedef enum {
 } MeterUiAction;
 
 void meter_ui_init(void);
-void meter_ui_render(AcquisitionTemperature temperature);
+void meter_ui_render(AcquisitionTemperature temperature, BatteryStatus battery);
 MeterUiAction meter_ui_handle_key(BoardKey key);
 void meter_ui_show_message(const char *message, uint32_t duration_ms);
 
