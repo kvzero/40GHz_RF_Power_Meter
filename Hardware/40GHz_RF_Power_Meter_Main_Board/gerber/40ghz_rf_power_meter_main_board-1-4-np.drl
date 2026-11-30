@@ -1,0 +1,23 @@
+M48
+INCH,TZ
+;LEADER: 12 
+;HEADER: 
+;CODE  : ASCII 
+;FILE  : 40ghz_rf_power_meter_main_board-1-4-np.drl for  ... layers TOP and BOTTOM
+;DESIGN: 40ghz_rf_power_meter_main_board.brd
+;   Holesize 1. = 25.590000 Tolerance = +0.000000/-0.000000 NON_PLATED MILS Quantity = 2
+;   Holesize 2. = 94.490000 Tolerance = +0.000000/-0.000000 NON_PLATED MILS Quantity = 4
+;   Holesize 3. = 129.920000 Tolerance = +0.000000/-0.000000 NON_PLATED MILS Quantity = 2
+%
+G90
+X76024Y24806
+X98780Y24806
+M00
+X98760Y386202
+X98760Y317462
+X180768Y386202
+X180768Y317462
+M00
+X155453Y42992
+X200453Y42992
+M30

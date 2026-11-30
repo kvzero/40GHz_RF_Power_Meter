@@ -1,0 +1,26 @@
+{
+	"Gate Swap" : [],
+	"Ref Des" : [],
+	"Pin Swap" : [],
+	"Component Property" : [],
+	"Net Property" : [
+		{
+			"Name" : "GND",
+			"C_PATH" : "@\\40ghz_rf_power_meter_display_board\\.\\40ghz rf power meter display\\(sch_1):gnd",
+			"PropName" : "NO_RAT",
+			"Logical" : null,
+			"Physical" : "YES"
+		},
+		{
+			"Name" : "DVDD_3V3",
+			"C_PATH" : "@\\40ghz_rf_power_meter_display_board\\.\\40ghz rf power meter display\\(sch_1):dvdd_3v3",
+			"PropName" : "RATSNEST_SCHEDULE",
+			"Logical" : null,
+			"Physical" : "POWER_AND_GROUND"
+		}
+	],
+	"Pin Property" : [],
+	"Component" : [],
+	"Net" : [],
+	"Connection" : []
+}

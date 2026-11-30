@@ -1,0 +1,168 @@
+{
+	"Gate Swap" : [],
+	"Ref Des" : [],
+	"Pin Swap" : [],
+	"Component Property" : [],
+	"Net Property" : [
+		{
+			"Name" : "N40169",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):n40169",
+			"PropName" : "DIFFERENTIAL_PAIR",
+			"Logical" : null,
+			"Physical" : "ETH_RX1"
+		},
+		{
+			"Name" : "N40173",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):n40173",
+			"PropName" : "DIFFERENTIAL_PAIR",
+			"Logical" : null,
+			"Physical" : "ETH_RX1"
+		},
+		{
+			"Name" : "DVDD_3V3",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):dvdd_3v3",
+			"PropName" : "RATSNEST_SCHEDULE",
+			"Logical" : null,
+			"Physical" : "POWER_AND_GROUND"
+		},
+		{
+			"Name" : "GND",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):gnd",
+			"PropName" : "NO_RAT",
+			"Logical" : null,
+			"Physical" : "YES"
+		},
+		{
+			"Name" : "RTD_SENSE_P",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):rtd_sense_p",
+			"PropName" : "DIFFERENTIAL_PAIR",
+			"Logical" : null,
+			"Physical" : "RTD_SENSE"
+		},
+		{
+			"Name" : "RTD_SENSE_N",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):rtd_sense_n",
+			"PropName" : "DIFFERENTIAL_PAIR",
+			"Logical" : null,
+			"Physical" : "RTD_SENSE"
+		},
+		{
+			"Name" : "RREF_SENSE_P",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):rref_sense_p",
+			"PropName" : "DIFFERENTIAL_PAIR",
+			"Logical" : null,
+			"Physical" : "RREF_SENSE"
+		},
+		{
+			"Name" : "RREF_SENSE_N",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):rref_sense_n",
+			"PropName" : "DIFFERENTIAL_PAIR",
+			"Logical" : null,
+			"Physical" : "RREF_SENSE"
+		},
+		{
+			"Name" : "USB_FS_DP_CONN",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):usb_fs_dp_conn",
+			"PropName" : "DIFFERENTIAL_PAIR",
+			"Logical" : null,
+			"Physical" : "USB_FS_CONN"
+		},
+		{
+			"Name" : "USB_FS_DM_CONN",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):usb_fs_dm_conn",
+			"PropName" : "DIFFERENTIAL_PAIR",
+			"Logical" : null,
+			"Physical" : "USB_FS_CONN"
+		},
+		{
+			"Name" : "TXN",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):txn",
+			"PropName" : "DIFFERENTIAL_PAIR",
+			"Logical" : null,
+			"Physical" : "ETH_TX"
+		},
+		{
+			"Name" : "RXN",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):rxn",
+			"PropName" : "DIFFERENTIAL_PAIR",
+			"Logical" : null,
+			"Physical" : "ETH_RX"
+		},
+		{
+			"Name" : "RXP",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):rxp",
+			"PropName" : "DIFFERENTIAL_PAIR",
+			"Logical" : null,
+			"Physical" : "ETH_RX"
+		},
+		{
+			"Name" : "TXP",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):txp",
+			"PropName" : "DIFFERENTIAL_PAIR",
+			"Logical" : null,
+			"Physical" : "ETH_TX"
+		},
+		{
+			"Name" : "USB_FS_DP",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):usb_fs_dp",
+			"PropName" : "DIFFERENTIAL_PAIR",
+			"Logical" : null,
+			"Physical" : "USB_FS"
+		},
+		{
+			"Name" : "USB_FS_DM",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):usb_fs_dm",
+			"PropName" : "DIFFERENTIAL_PAIR",
+			"Logical" : null,
+			"Physical" : "USB_FS"
+		}
+	],
+	"Pin Property" : [],
+	"Component" : [
+		{
+			"Name" : "U6",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):ins25417@ic.\\lp5907-3v3.normal\\(chips)",
+			"Logical" : null,
+			"Physical" : "U6"
+		},
+		{
+			"Name" : "U6",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):ins130943@ic.\\lp5912-3_3drvr.normal\\(chips)",
+			"Logical" : "U6",
+			"Physical" : null
+		}
+	],
+	"Net" : [],
+	"Connection" : [
+		{
+			"Name" : "U6.1",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):ins130943@ic.\\lp5912-3_3drvr.normal\\(chips):\\out\\",
+			"Logical" : "DVDD_3V3",
+			"Physical" : null
+		},
+		{
+			"Name" : "U6.5",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):ins130943@ic.\\lp5912-3_3drvr.normal\\(chips):GND",
+			"Logical" : "GND",
+			"Physical" : null
+		},
+		{
+			"Name" : "U6.7",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):ins130943@ic.\\lp5912-3_3drvr.normal\\(chips):EP",
+			"Logical" : "GND",
+			"Physical" : null
+		},
+		{
+			"Name" : "U6.6",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):ins130943@ic.\\lp5912-3_3drvr.normal\\(chips):\\in\\",
+			"Logical" : "VSYS",
+			"Physical" : null
+		},
+		{
+			"Name" : "U6.4",
+			"C_PATH" : "@\\40ghz_rf_power_meter_main_board\\.\\40ghz rf power meter main\\(sch_1):ins130943@ic.\\lp5912-3_3drvr.normal\\(chips):EN",
+			"Logical" : "VSYS",
+			"Physical" : null
+		}
+	]
+}

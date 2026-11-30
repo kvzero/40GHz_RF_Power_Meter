@@ -1,0 +1,36 @@
+M48
+INCH,TZ
+T01C.02362
+;EXTENTS: -9.280  -7.163  11.720  9.837   
+;LEADER: 12 
+;HEADER: 
+;CODE  : ASCII 
+;FILE  : C:/Users/kvzero/Desktop/A_Project/40GHz_RF_Power_Meter/Hardware/40GHz_RF_Power_Meter_Main_Board/allegro/40ghz_rf_power_meter_main_board_1-4.rou for board C:/Users/kvzero/Desktop/A_Project/40GHz_RF_Power_Meter/Hardware/40GHz_RF_Power_Meter_Main_Board/allegro/#Taaaaav18548.tmp, layers TOP to BOTTOM
+%
+G90
+F1
+M16
+T01
+M16
+G00X70395Y24610
+G40
+M15
+G01X70395Y28940
+M16
+G00X104408Y24610
+G40
+M15
+G01X104408Y28940
+M16
+G00X70395Y8861
+G40
+M15
+G01X70395Y12011
+M16
+G00X104408Y8861
+G40
+M15
+G01X104408Y12011
+M16
+G40
+M30

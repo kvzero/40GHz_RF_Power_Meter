@@ -1,0 +1,140 @@
+(ExpressProject "40GHz_RF_POWER_METER_DISPLAY_BOARD"
+  (ProjectVersion "19981106")
+  (SoftwareVersion "17.4-2019 S039 (4153571)  [11/4/2023]-[11/25/26]")
+  (ProjectType "PCB")
+  (Folder "Design Resources"
+    (Folder "Library"
+      (File "c:\cadence_library\symbol\connector.olb"
+        (Type "Schematic Library"))
+      (File "c:\cadence_library\symbol\discrete.olb"
+        (Type "Schematic Library"))
+      (File "c:\cadence_library\symbol\ic.olb"
+        (Type "Schematic Library"))
+      (File "c:\cadence\spb_17.4\tools\capture\library\discrete.olb"
+        (Type "Schematic Library")))
+    ("Allegro Netlist Directory" "allegro")
+    (DOCKED "TRUE")
+    (DOCKING_POSITION "59420")
+    (NoModify)
+    (File ".\40ghz_rf_power_meter_display_board.dsn"
+      (Type "Schematic Design"))
+    (BuildFileAddedOrDeleted "x")
+    (CompileFileAddedOrDeleted "x")
+    ("Allegro Netlist Output Board File"
+       ".\allegro\40ghz_rf_power_meter_display_board.brd"))
+  (Folder "Layout"
+    (File ".\allegro\40ghz_rf_power_meter_display_board.brd"
+      (Type "Board File")
+      (OutputBoard ".\allegro\40ghz_rf_power_meter_display_board.brd")
+      (NetListPath ".\allegro")
+      (ActiveBoard "1")))
+  (Folder "Outputs"
+    (File ".\allegro\pstxnet.dat"
+      (Type "Report")
+      (DisplayName "pstxnet.dat"))
+    (File ".\allegro\pstxprt.dat"
+      (Type "Report")
+      (DisplayName "pstxprt.dat"))
+    (File ".\allegro\pstchip.dat"
+      (Type "Report")
+      (DisplayName "pstchip.dat")))
+  (Folder "Referenced Projects")
+  (Folder "PSpice Resources"
+    (Folder "Simulation Profiles")
+    (Folder "Model Libraries"
+      (Sort User))
+    (Folder "Stimulus Files"
+      (Sort User))
+    (Folder "Include Files"
+      (Sort User)))
+  (Folder "Logs"
+    (File ".\allegro\netlist.log"
+      (Type "Log File")
+      (LogFile
+         "c:\users\kvzero\desktop\a_project\40ghz_rf_power_meter\hardware\40ghz_rf_power_meter_display_board\allegro\netlist.log"))
+    (File ".\allegro\netrev.lst"
+      (Type "Log File")
+      (LogFile
+         "c:\users\kvzero\desktop\a_project\40ghz_rf_power_meter\hardware\40ghz_rf_power_meter_display_board\allegro\netrev.lst"))
+    (File ".\allegro\eco.txt"
+      (Type "Log File")
+      (LogFile
+         "c:\users\kvzero\desktop\a_project\40ghz_rf_power_meter\hardware\40ghz_rf_power_meter_display_board\allegro\eco.txt"))
+    (File ".\allegro\genfeed.log"
+      (Type "Log File")
+      (LogFile
+         "c:\users\kvzero\desktop\a_project\40ghz_rf_power_meter\hardware\40ghz_rf_power_meter_display_board\allegro\genfeed.log")))
+  (PartMRUSelector
+    (MOUNTING_HOLE
+      (FullPartName "MOUNTING_HOLE.Normal")
+      (LibraryName "C:\CADENCE_LIBRARY\SYMBOL\DISCRETE.OLB")
+      (DeviceIndex "0"))
+    (CONN_FPC_20P
+      (FullPartName "CONN_FPC_20P.Normal")
+      (LibraryName "C:\CADENCE_LIBRARY\SYMBOL\CONNECTOR.OLB")
+      (DeviceIndex "0"))
+    ("SW KEY-SPST"
+      (FullPartName "SW KEY-SPST.Normal")
+      (LibraryName "C:\CADENCE_LIBRARY\SYMBOL\DISCRETE.OLB")
+      (DeviceIndex "0"))
+    (NPN
+      (FullPartName "NPN.Normal")
+      (LibraryName "C:\CADENCE_LIBRARY\SYMBOL\DISCRETE.OLB")
+      (DeviceIndex "0"))
+    (HP28010
+      (FullPartName "HP28010.Normal")
+      (LibraryName "C:\CADENCE_LIBRARY\SYMBOL\DISCRETE.OLB")
+      (DeviceIndex "0"))
+    (TitleBlock
+      (LibraryName "C:\CADENCE_LIBRARY\TITLEBLOCK.OLB")
+      (DeviceIndex "0")))
+  (GlobalState
+    (FileView
+      (Path "Design Resources")
+      (Path "Design Resources" "Library")
+      (Path "Layout")
+      (Path "Outputs")
+      (Path "Logs"))
+    (HierarchyView)
+    (Doc
+      (Type "COrCapturePMDoc")
+      (Frame
+        (Placement "44 0 1 -1 -1 -1 -1 0 200 0 699"))
+      (Tab 0))
+    (Doc
+      (Type "COrSchematicDoc")
+      (Frame
+        (Placement "44 0 1 -1 -1 5 28 5 1461 28 745")
+        (Scroll "-127 57")
+        (Zoom "100")
+        (Occurrence "/"))
+      (Path
+         "C:\USERS\KVZERO\DESKTOP\A_PROJECT\40GHZ_RF_POWER_METER\HARDWARE\40GHZ_RF_POWER_METER_DISPLAY_BOARD\40GHZ_RF_POWER_METER_DISPLAY_BOARD.DSN")
+      (Schematic "40GHz RF Power Meter DISPLAY")
+      (Page "12. KEY & Connector"))
+    (Doc
+      (Type "COrSchematicDoc")
+      (Frame
+        (Placement "44 0 1 -1 -1 5 28 5 1461 28 745")
+        (Scroll "-127 52")
+        (Zoom "100")
+        (Occurrence "/"))
+      (Path
+         "C:\USERS\KVZERO\DESKTOP\A_PROJECT\40GHZ_RF_POWER_METER\HARDWARE\40GHZ_RF_POWER_METER_DISPLAY_BOARD\40GHZ_RF_POWER_METER_DISPLAY_BOARD.DSN")
+      (Schematic "40GHz RF Power Meter DISPLAY")
+      (Page "11. Display"))
+    (Doc
+      (Type "COrPrmBrowserDoc")
+      (Frame
+        (Placement "44 0 1 -1 -1 -8 -31 5 1461 28 745"))
+      (Path "C:\CADENCE_LIBRARY\SYMBOL\IC.OLB")
+      (Package "ADS1220IPWR")
+      (PartType "1"))
+    (Doc
+      (Type "COrPrmBrowserDoc")
+      (Frame
+        (Placement "44 0 1 -1 -1 -8 -31 5 1461 28 745"))
+      (Path "C:\CADENCE_LIBRARY\SYMBOL\IC.OLB")
+      (Package "LP5912-3_3DRVR")
+      (PartType "1")))
+  (MPSSessionName "kvzero"))

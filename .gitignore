@@ -1,0 +1,39 @@
+# Windows and editor temporary files
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.swp
+*~
+
+# LCD vendor demo projects. Specifications and schematics stay in Doc.
+/Doc/2.8寸IPS-ST7789-ZJY28010/03-程序源码/
+
+# Keil local settings and configured build/listing output
+/Software/MDK-ARM/*.uvoptx
+/Software/MDK-ARM/*.uvguix.*
+/Software/MDK-ARM/RF_Power_Meter/
+/Software/MDK-ARM/Objects/
+/Software/MDK-ARM/Listings/
+
+# Cadence working files and backups
+/Hardware/**/signoise.run/
+/Hardware/**/*.[Dd][Bb][Kk]
+/Hardware/**/*.[Ss][Aa][Vv]
+/Hardware/**/*.lck
+/Hardware/**/*.log
+/Hardware/**/*.jrl
+/Hardware/**/*.rpt
+/Hardware/**/*.dmp
+/Hardware/**/*,[0-9]*
+
+# Allegro workspace exports. Fabrication copies live under gerber/.
+/Hardware/*/allegro/*.art
+/Hardware/*/allegro/*.drl
+/Hardware/*/allegro/*.rou
+/Hardware/*/allegro/pst*.dat
+/Hardware/*/allegro/*View.dat
+/Hardware/*/allegro/netrev.lst
+/Hardware/*/allegro/eco.txt
+/Hardware/*/allegro/last_import_time.txt
+/Hardware/*/allegro/ConnectivityDifferenceOutput.json
+/Hardware/*/allegro/pxlBA.txt
