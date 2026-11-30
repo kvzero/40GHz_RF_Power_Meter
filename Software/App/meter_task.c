@@ -1,4 +1,5 @@
 #include "meter_task.h"
+#include "acquisition.h"
 #include "board.h"
 #include "cmsis_os2.h"
 #include "lvgl.h"
@@ -24,7 +25,7 @@ static void run_meter(void *argument)
     meter_demo_init();
     lvgl_port_init();
     meter_ui_init();
-    meter_ui_render();
+    meter_ui_render(acquisition_temperature());
     lv_refr_now(NULL);
     st7789_set_backlight(DEFAULT_BACKLIGHT_PERCENT);
 
@@ -74,7 +75,7 @@ static void run_meter(void *argument)
             meter_ui_show_message("ZERO CAL COMPLETE", 1100);
         }
         if (pressed != 0 || sample_due || zero_completed) {
-            meter_ui_render();
+            meter_ui_render(acquisition_temperature());
         }
         lv_timer_handler();
         osDelay(KEY_SCAN_MS);

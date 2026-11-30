@@ -292,7 +292,7 @@ static void render_readout(const MeterStatus *meter, bool overload)
     ui_text(ui.secondary, text);
 }
 
-static void render_tiles(const MeterStatus *meter)
+static void render_tiles(const MeterStatus *meter, AcquisitionTemperature temperature)
 {
     char text[24];
     const float minimum = meter->min_probe_dbm + meter->offset_db;
@@ -307,8 +307,12 @@ static void render_tiles(const MeterStatus *meter)
         format_linear(text, sizeof(text), maximum, &ui.max_range, true);
     }
     ui_text(ui.maximum, text);
-    snprintf(text, sizeof(text), "%.1f \xC2\xB0" "C", (double)meter->temperature_c);
-    ui_text(ui.temperature, text);
+    if (temperature.valid) {
+        snprintf(text, sizeof(text), "%.1f \xC2\xB0" "C", temperature.millicelsius / 1000.0);
+        ui_text(ui.temperature, text);
+    } else {
+        ui_text(ui.temperature, "--");
+    }
 }
 
 static void render_trend(const MeterStatus *meter, bool overload)
@@ -332,13 +336,13 @@ static void render_trend(const MeterStatus *meter, bool overload)
     }
 }
 
-void meter_ui_render(void)
+void meter_ui_render(AcquisitionTemperature temperature)
 {
     const MeterStatus *meter = meter_status();
     const bool overload = meter->probe_dbm > METER_RANGE_MAX_DBM;
     render_header(meter, overload);
     render_readout(meter, overload);
-    render_tiles(meter);
+    render_tiles(meter, temperature);
 
     if (ui.show_trend) {
         render_trend(meter, overload);

@@ -25,6 +25,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "acquisition.h"
 #include "meter_task.h"
 
 /* USER CODE END Includes */
@@ -126,6 +127,7 @@ void MX_FREERTOS_Init(void) {
   defaultTaskHandle = osThreadNew(StartDefaultTask, NULL, &defaultTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
+  acquisition_task_create();
   meter_task_create();
   /* USER CODE END RTOS_THREADS */
 

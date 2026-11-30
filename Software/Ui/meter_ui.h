@@ -1,6 +1,7 @@
 #ifndef METER_UI_H
 #define METER_UI_H
 
+#include "acquisition.h"
 #include "board.h"
 
 typedef enum {
@@ -12,7 +13,7 @@ typedef enum {
 } MeterUiAction;
 
 void meter_ui_init(void);
-void meter_ui_render(void);
+void meter_ui_render(AcquisitionTemperature temperature);
 MeterUiAction meter_ui_handle_key(BoardKey key);
 void meter_ui_show_message(const char *message, uint32_t duration_ms);
 

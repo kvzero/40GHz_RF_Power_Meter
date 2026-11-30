@@ -2045,6 +2045,16 @@
           <GroupName>Application/App</GroupName>
           <Files>
             <File>
+              <FileName>acquisition.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/acquisition.c</FilePath>
+            </File>
+            <File>
+              <FileName>adc_units.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/adc_units.c</FilePath>
+            </File>
+            <File>
               <FileName>meter.c</FileName>
               <FileType>1</FileType>
               <FilePath>../App/meter.c</FilePath>
@@ -2064,6 +2074,11 @@
         <Group>
           <GroupName>Application/Bsp</GroupName>
           <Files>
+            <File>
+              <FileName>ads1220.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Bsp/ads1220.c</FilePath>
+            </File>
             <File>
               <FileName>board.c</FileName>
               <FileType>1</FileType>

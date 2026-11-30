@@ -24,7 +24,6 @@ typedef enum {
 
 typedef struct {
     float probe_dbm;
-    float temperature_c;
     float min_probe_dbm;
     float max_probe_dbm;
     int8_t offset_db;
@@ -35,11 +34,11 @@ typedef struct {
     uint8_t trend_count;
 } MeterStatus;
 
-void meter_init(float probe_dbm, float temperature_c);
+void meter_init(float probe_dbm);
 const MeterStatus *meter_status(void);
 
 /** Accept calibrated detector power before user offset. HOLD freezes the visible sample. */
-void meter_accept_sample(float probe_dbm, float temperature_c);
+void meter_accept_sample(float probe_dbm);
 
 /** Read a trend point in chronological order, before user offset. */
 float meter_trend_at(unsigned index);
