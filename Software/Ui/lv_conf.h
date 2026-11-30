@@ -1,0 +1,24 @@
+#ifndef LV_CONF_H
+#define LV_CONF_H
+
+#define LV_COLOR_DEPTH 16
+#define LV_COLOR_16_SWAP 1
+#define LV_MEM_SIZE (32U * 1024U)
+
+#define LV_TICK_CUSTOM 1
+#define LV_TICK_CUSTOM_INCLUDE "stm32f4xx_hal.h"
+#define LV_TICK_CUSTOM_SYS_TIME_EXPR (HAL_GetTick())
+
+#define LV_ASSERT_HANDLER_INCLUDE "main.h"
+#define LV_ASSERT_HANDLER Error_Handler();
+#define LV_USE_THEME_DEFAULT 0
+#define LV_USE_THEME_BASIC 0
+#define LV_USE_THEME_MONO 0
+#define LV_USE_FLEX 1
+
+#define LV_FONT_MONTSERRAT_12 1
+#define LV_FONT_MONTSERRAT_18 1
+#define LV_FONT_MONTSERRAT_22 1
+#define LV_FONT_MONTSERRAT_48 1
+
+#endif

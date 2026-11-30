@@ -11,9 +11,11 @@ Desktop.ini
 # Keil local settings and configured build/listing output
 /Software/MDK-ARM/*.uvoptx
 /Software/MDK-ARM/*.uvguix.*
+/Software/MDK-ARM/*.lst
 /Software/MDK-ARM/RF_Power_Meter/
 /Software/MDK-ARM/Objects/
 /Software/MDK-ARM/Listings/
+/Software/MDK-ARM/RTE/_RF_Power_Meter/
 
 # Cadence working files and backups
 /Hardware/**/signoise.run/
