@@ -8,6 +8,10 @@ enum {
     UI_AMBER = 0xF5A623,
     UI_TEXT = 0xF2F2F2,
     UI_MUTED = 0x969696,
+    UI_MENU_BG = 0x124676,
+    UI_MENU_EDGE = 0x297CB9,
+    UI_MENU_ROW = 0x0A3158,
+    UI_MENU_FOCUS = 0x367CB2,
 };
 
 lv_obj_t *ui_box(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,

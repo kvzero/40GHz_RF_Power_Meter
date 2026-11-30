@@ -483,6 +483,7 @@ void meter_ui_render(AcquisitionTemperature temperature, BatteryStatus battery)
     render_header(meter, overload, battery);
     render_readout(meter, overload);
     render_tiles(meter, temperature);
+    meter_dialog_update();
 
     if (ui.show_trend) {
         render_trend(meter, overload);

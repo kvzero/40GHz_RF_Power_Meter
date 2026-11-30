@@ -26,7 +26,7 @@ enum {
 typedef enum {
     ARP_WAIT_COMPLETE,
     ARP_CONFLICT,
-    ARP_LINK_DOWN,
+    ARP_SESSION_ENDED,
     ARP_SOCKET_ERROR,
 } ArpResult;
 
@@ -70,13 +70,13 @@ static bool is_conflict(int32_t length, const uint8_t mac[6], const uint8_t ip[4
             memcmp(rx_frame + ARP_TARGET_IP, ip, 4) == 0);
 }
 
-static ArpResult wait_for_arp(const uint8_t mac[6], const uint8_t ip[4],
+static ArpResult wait_for_arp(const AutoIpSession *session, const uint8_t ip[4],
                              uint32_t wait_ms, bool probing)
 {
     const uint32_t started = HAL_GetTick();
     do {
-        if (!(getPHYCFGR() & PHYCFGR_LNK_ON)) {
-            return ARP_LINK_DOWN;
+        if (!session->active()) {
+            return ARP_SESSION_ENDED;
         }
         for (unsigned i = 0; i < RECEIVE_BUDGET; ++i) {
             uint8_t unused_address[4];
@@ -89,7 +89,7 @@ static ArpResult wait_for_arp(const uint8_t mac[6], const uint8_t ip[4],
             if (length < 0) {
                 return ARP_SOCKET_ERROR;
             }
-            if (ip && is_conflict(length, mac, ip, probing)) {
+            if (ip && is_conflict(length, session->mac, ip, probing)) {
                 return ARP_CONFLICT;
             }
         }
@@ -100,35 +100,32 @@ static ArpResult wait_for_arp(const uint8_t mac[6], const uint8_t ip[4],
     return ARP_WAIT_COMPLETE;
 }
 
-static ArpResult probe_address(const uint8_t mac[6], const uint8_t ip[4], uint32_t *random)
+static ArpResult probe_address(const AutoIpSession *session, const uint8_t ip[4], uint32_t *random)
 {
-    ArpResult result = wait_for_arp(mac, ip, random_next(random) % 1000U, true);
+    ArpResult result = wait_for_arp(session, ip, random_next(random) % 1000U, true);
     for (unsigned probe = 0; probe < PROBE_COUNT; ++probe) {
         if (result != ARP_WAIT_COMPLETE) {
             return result;
         }
-        if (!send_arp(mac, ip, true)) {
+        if (!send_arp(session->mac, ip, true)) {
             return ARP_SOCKET_ERROR;
         }
         const uint32_t wait_ms = probe + 1 == PROBE_COUNT ?
                                  ANNOUNCE_MS : 1000U + random_next(random) % 1000U;
-        result = wait_for_arp(mac, ip, wait_ms, true);
+        result = wait_for_arp(session, ip, wait_ms, true);
     }
     return result;
 }
 
-static ArpResult announce_and_defend(const uint8_t mac[6], const uint8_t ip[4])
+static ArpResult announce_and_defend(const AutoIpSession *session, const uint8_t ip[4])
 {
-    wiz_NetInfo settings = { .sn = {255, 255, 0, 0}, .dhcp = NETINFO_STATIC };
-    memcpy(settings.mac, mac, sizeof(settings.mac));
-    memcpy(settings.ip, ip, sizeof(settings.ip));
-    wizchip_setnetinfo(&settings);
+    session->assign(ip);
 
     for (unsigned announce = 0; announce < ANNOUNCE_COUNT; ++announce) {
-        if (!send_arp(mac, ip, false)) {
+        if (!send_arp(session->mac, ip, false)) {
             return ARP_SOCKET_ERROR;
         }
-        const ArpResult result = wait_for_arp(mac, ip, ANNOUNCE_MS, false);
+        const ArpResult result = wait_for_arp(session, ip, ANNOUNCE_MS, false);
         if (result != ARP_WAIT_COMPLETE) {
             return result;
         }
@@ -136,21 +133,21 @@ static ArpResult announce_and_defend(const uint8_t mac[6], const uint8_t ip[4])
 
     uint32_t last_defense = HAL_GetTick() - DEFEND_INTERVAL_MS;
     for (;;) {
-        const ArpResult result = wait_for_arp(mac, ip, DEFEND_INTERVAL_MS, false);
+        const ArpResult result = wait_for_arp(session, ip, DEFEND_INTERVAL_MS, false);
         if (result == ARP_WAIT_COMPLETE) {
             continue;
         }
         if (result != ARP_CONFLICT || HAL_GetTick() - last_defense < DEFEND_INTERVAL_MS) {
             return result;
         }
-        if (!send_arp(mac, ip, false)) {
+        if (!send_arp(session->mac, ip, false)) {
             return ARP_SOCKET_ERROR;
         }
         last_defense = HAL_GetTick();
     }
 }
 
-void auto_ip_run(const uint8_t mac[6])
+void auto_ip_run(const AutoIpSession *session)
 {
     if (socket(ARP_SOCKET, Sn_MR_MACRAW, 0, SF_IO_NONBLOCK | Sn_MR_MFEN) != ARP_SOCKET) {
         return;
@@ -159,28 +156,27 @@ void auto_ip_run(const uint8_t mac[6])
     /* Reuse the first candidate across boots, while keeping boards distinct. */
     uint32_t random = 0;
     for (unsigned i = 0; i < 6; ++i) {
-        random ^= mac[i];
+        random ^= session->mac[i];
         random_next(&random);
     }
     unsigned conflicts = 0;
     uint8_t ip[4] = {169, 254, 0, 0};
     for (;;) {
-        uint8_t unassigned[4] = {0};
-        setSIPR(unassigned);
+        session->assign(NULL);
         const uint32_t candidate = random_next(&random);
         ip[2] = (uint8_t)(1U + candidate % 254U);
         ip[3] = (uint8_t)(candidate >> 24);
         if (conflicts >= CONFLICT_LIMIT) {
             /* Use an unassigned address while waiting for the next probe. */
-            const ArpResult pause = wait_for_arp(mac, NULL, RATE_LIMIT_MS, false);
-            if (pause == ARP_LINK_DOWN || pause == ARP_SOCKET_ERROR) {
+            const ArpResult pause = wait_for_arp(session, NULL, RATE_LIMIT_MS, false);
+            if (pause != ARP_WAIT_COMPLETE) {
                 break;
             }
         }
 
-        ArpResult result = probe_address(mac, ip, &random);
+        ArpResult result = probe_address(session, ip, &random);
         if (result == ARP_WAIT_COMPLETE) {
-            result = announce_and_defend(mac, ip);
+            result = announce_and_defend(session, ip);
         }
         if (result != ARP_CONFLICT) {
             break;

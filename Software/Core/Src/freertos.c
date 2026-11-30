@@ -150,7 +150,7 @@ void StartDefaultTask(void *argument)
   /* init code for USB_DEVICE */
   MX_USB_DEVICE_Init();
   /* USER CODE BEGIN StartDefaultTask */
-  ethernet_run(ETHERNET_ADDRESS_DHCP);
+  ethernet_run();
   /* Infinite loop */
   for(;;)
   {

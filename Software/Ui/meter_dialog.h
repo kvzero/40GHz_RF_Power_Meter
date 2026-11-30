@@ -5,6 +5,7 @@
 #include "lvgl.h"
 
 void meter_dialog_init(lv_obj_t *screen);
+void meter_dialog_update(void);
 
 /** Route a key to the active dialog or open one for a dedicated hardware key. */
 bool meter_dialog_handle_key(BoardKey key, MeterUiAction *action);

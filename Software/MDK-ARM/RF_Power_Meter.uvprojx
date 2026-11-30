@@ -2115,6 +2115,11 @@
           <GroupName>Application/Ui</GroupName>
           <Files>
             <File>
+              <FileName>lan_settings.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Ui/lan_settings.c</FilePath>
+            </File>
+            <File>
               <FileName>lvgl_port.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Ui/lvgl_port.c</FilePath>
