@@ -336,9 +336,9 @@
             <v6Rtti>0</v6Rtti>
             <VariousControls>
               <MiscControls></MiscControls>
-              <Define>USE_HAL_DRIVER,STM32F407xx,LV_CONF_INCLUDE_SIMPLE</Define>
+              <Define>USE_HAL_DRIVER,STM32F407xx,LV_CONF_INCLUDE_SIMPLE,_WIZCHIP_=W5500</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;../App;../Bsp;../Ui;../Middlewares/Third_Party/lvgl;../Drivers/STM32F4xx_HAL_Driver/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F4xx/Include;../Drivers/CMSIS/Include;../USB_DEVICE/App;../USB_DEVICE/Target;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F;../Middlewares/ST/STM32_USB_Device_Library/Core/Inc;../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc</IncludePath>
+              <IncludePath>../Core/Inc;../App;../Bsp;../Ui;../Middlewares/Third_Party/lvgl;../Drivers/STM32F4xx_HAL_Driver/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F4xx/Include;../Drivers/CMSIS/Include;../USB_DEVICE/App;../USB_DEVICE/Target;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F;../Middlewares/ST/STM32_USB_Device_Library/Core/Inc;../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc;../Middlewares/Third_Party/ioLibrary_Driver/Ethernet;../Middlewares/Third_Party/ioLibrary_Driver/Internet/DHCP</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -2055,6 +2055,16 @@
               <FilePath>../App/adc_units.c</FilePath>
             </File>
             <File>
+              <FileName>auto_ip.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/auto_ip.c</FilePath>
+            </File>
+            <File>
+              <FileName>ethernet.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/ethernet.c</FilePath>
+            </File>
+            <File>
               <FileName>meter.c</FileName>
               <FileType>1</FileType>
               <FilePath>../App/meter.c</FilePath>
@@ -2094,6 +2104,11 @@
               <FileType>1</FileType>
               <FilePath>../Bsp/st7789.c</FilePath>
             </File>
+            <File>
+              <FileName>w5500_port.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Bsp/w5500_port.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -2118,6 +2133,31 @@
               <FileName>ui_widgets.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Ui/ui_widgets.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Middlewares/ioLibrary</GroupName>
+          <Files>
+            <File>
+              <FileName>wizchip_conf.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Middlewares/Third_Party/ioLibrary_Driver/Ethernet/wizchip_conf.c</FilePath>
+            </File>
+            <File>
+              <FileName>w5500.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Middlewares/Third_Party/ioLibrary_Driver/Ethernet/W5500/w5500.c</FilePath>
+            </File>
+            <File>
+              <FileName>socket.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Middlewares/Third_Party/ioLibrary_Driver/Ethernet/socket.c</FilePath>
+            </File>
+            <File>
+              <FileName>dhcp.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Middlewares/Third_Party/ioLibrary_Driver/Internet/DHCP/dhcp.c</FilePath>
             </File>
           </Files>
         </Group>

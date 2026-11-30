@@ -26,6 +26,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "acquisition.h"
+#include "ethernet.h"
 #include "meter_task.h"
 
 /* USER CODE END Includes */
@@ -149,6 +150,7 @@ void StartDefaultTask(void *argument)
   /* init code for USB_DEVICE */
   MX_USB_DEVICE_Init();
   /* USER CODE BEGIN StartDefaultTask */
+  ethernet_run(ETHERNET_ADDRESS_DHCP);
   /* Infinite loop */
   for(;;)
   {
