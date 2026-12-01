@@ -1,9 +1,22 @@
-# SCPI over Raw TCP
+# SCPI
 
-Connect to the instrument IPv4 address at TCP port 5025. Terminate each program
-message with LF or CRLF. Replies end in LF. Commands are case-insensitive and
-accept the documented short or long keyword forms. Multiple queries in a
-program message return their results in order, separated by semicolons.
+All interfaces use the same SCPI command engine and error queue.
+
+- **Raw TCP** connects to the instrument IPv4 address at TCP port 5025.
+- **USB CDC** appears as a virtual COM port. A serial terminal can use
+  115200 8N1 with no flow control. The baud rate does not control USB speed.
+- **USBTMC** uses the USBTMC 1.0 instrument class. It accepts a complete
+  program message at EOM and returns the result as a device-dependent reply.
+
+Select **SYSTEM MENU > USB MODE**, choose CDC or USBTMC, and confirm **YES**
+to reconnect with the selected interface. Reopen the host session after the
+switch. The mode is held in RAM and startup selects CDC. CDC uses `0483:5740`
+and USBTMC uses the development identity `CAFE:4010`.
+
+Terminate Raw TCP and CDC program messages with LF or CRLF. Replies end in
+LF. Commands are case-insensitive and accept the documented short or long
+keyword forms. Multiple queries in a program message return their results
+in order, separated by semicolons.
 
 | Command | Behavior |
 | --- | --- |

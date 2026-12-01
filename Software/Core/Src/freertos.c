@@ -29,6 +29,7 @@
 #include "ethernet.h"
 #include "meter_task.h"
 #include "scpi_engine.h"
+#include "usb_scpi.h"
 
 /* USER CODE END Includes */
 
@@ -66,7 +67,6 @@ const osThreadAttr_t defaultTask_attributes = {
 
 void StartDefaultTask(void *argument);
 
-extern void MX_USB_DEVICE_Init(void);
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
 /* Hook prototypes */
@@ -132,6 +132,7 @@ void MX_FREERTOS_Init(void) {
   acquisition_task_create();
   meter_task_create();
   scpi_engine_create();
+  usb_scpi_task_create();
   /* USER CODE END RTOS_THREADS */
 
   /* USER CODE BEGIN RTOS_EVENTS */
@@ -149,8 +150,6 @@ void MX_FREERTOS_Init(void) {
 /* USER CODE END Header_StartDefaultTask */
 void StartDefaultTask(void *argument)
 {
-  /* init code for USB_DEVICE */
-  MX_USB_DEVICE_Init();
   /* USER CODE BEGIN StartDefaultTask */
   ethernet_run();
   /* Infinite loop */

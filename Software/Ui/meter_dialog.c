@@ -2,6 +2,7 @@
 #include "lan_settings.h"
 #include "meter.h"
 #include "ui_widgets.h"
+#include "usb_scpi.h"
 #include <stdio.h>
 
 enum {
@@ -18,8 +19,13 @@ enum {
     MENU_SCROLL_HEIGHT = MENU_VISIBLE_ROWS * MENU_ROW_PITCH - 2,
 };
 
-typedef enum { DIALOG_NONE, DIALOG_FREQ, DIALOG_MENU, DIALOG_LAN, DIALOG_LAN_EXIT, DIALOG_SHUTDOWN } DialogType;
-typedef enum { MENU_UNIT, MENU_ZERO, MENU_OFFSET, MENU_AVERAGE, MENU_CLEAR, MENU_LAN, MENU_COUNT } MenuItem;
+typedef enum {
+    DIALOG_NONE, DIALOG_FREQ, DIALOG_MENU, DIALOG_LAN, DIALOG_LAN_EXIT,
+    DIALOG_USB_MODE, DIALOG_USB_CONFIRM, DIALOG_SHUTDOWN
+} DialogType;
+typedef enum {
+    MENU_UNIT, MENU_ZERO, MENU_OFFSET, MENU_AVERAGE, MENU_CLEAR, MENU_LAN, MENU_USB, MENU_COUNT
+} MenuItem;
 
 typedef struct {
     lv_obj_t *box;
@@ -34,6 +40,8 @@ static struct {
     lv_obj_t *menu_names[MENU_VISIBLE_ROWS];
     lv_obj_t *menu_scroll_thumb;
     Choice lan_exit[2];
+    Choice usb_mode[2];
+    Choice usb_confirm[2];
     Choice shutdown[2];
     DialogType active;
     uint16_t frequency_draft;
@@ -41,14 +49,17 @@ static struct {
     MenuItem menu_focus;
     unsigned menu_top;
     bool lan_exit_yes;
+    UsbScpiMode usb_draft;
+    bool usb_confirm_yes;
     bool shutdown_yes;
 } dialog;
 
 static const uint16_t digit_place[FREQUENCY_DIGITS] = { 1000, 100, 10, 1 };
 static const char *const average_names[] = { "AUTO", "1x", "4x", "16x" };
 static const char *const menu_names[MENU_COUNT] = {
-    "MAIN UNIT", "ZERO CAL", "ATTEN OFFSET", "AVERAGE", "CLEAR STATS", "LAN SETTINGS",
+    "MAIN UNIT", "ZERO CAL", "ATTEN OFFSET", "AVERAGE", "CLEAR STATS", "LAN SETTINGS", "USB MODE",
 };
+static const char *const usb_mode_names[] = { "CDC", "USBTMC" };
 
 static lv_obj_t *panel(DialogType type, lv_coord_t width, lv_coord_t height, uint32_t fill,
                        uint32_t edge, const char *title)
@@ -92,7 +103,7 @@ static void refresh_menu(void)
     snprintf(offset, sizeof(offset), "%+.1f dB", (double)meter->offset_db);
     const char *values[MENU_COUNT] = {
         meter->unit == METER_UNIT_DBM ? "dBm" : "W", "EXEC", offset,
-        average_names[meter->average], "RESET", ">",
+        average_names[meter->average], "RESET", ">", usb_mode_names[usb_scpi_mode()],
     };
     if (dialog.menu_focus < dialog.menu_top) {
         dialog.menu_top = dialog.menu_focus;
@@ -122,6 +133,13 @@ static void refresh_shutdown(void)
         const bool selected = choice == (dialog.shutdown_yes ? 0U : 1U);
         ui_background(dialog.shutdown[choice].box, selected ? UI_TEXT : DIALOG_MAGENTA_INACTIVE);
         ui_foreground(dialog.shutdown[choice].label, selected ? DIALOG_MAGENTA_INACTIVE : UI_TEXT);
+    }
+}
+
+static void refresh_usb_choices(const Choice *choices, unsigned selected)
+{
+    for (unsigned i = 0; i < 2; ++i) {
+        ui_background(choices[i].box, i == selected ? UI_MENU_FOCUS : UI_MENU_ROW);
     }
 }
 
@@ -200,6 +218,25 @@ static void add_lan_panels(void)
                  LV_ALIGN_BOTTOM_MID, 0, -10);
 }
 
+static void add_usb_panels(void)
+{
+    lv_obj_t *box = panel(DIALOG_USB_MODE, 258, 130, UI_MENU_BG, UI_MENU_EDGE, "USB MODE");
+    for (unsigned i = 0; i < 2; ++i) {
+        dialog.usb_mode[i] = add_choice(box, 12, 36 + i * 28, 230, 25, usb_mode_names[i],
+                                        &lv_font_montserrat_14, UI_MENU_ROW);
+    }
+    lv_obj_align(ui_label(box, "^v SELECT   ENTER OK   < BACK", &lv_font_montserrat_12, UI_TEXT),
+                 LV_ALIGN_BOTTOM_MID, 0, -10);
+
+    box = panel(DIALOG_USB_CONFIRM, 258, 148, UI_MENU_BG, UI_MENU_EDGE, "APPLY USB MODE?");
+    lv_obj_align(ui_label(box, "USB WILL RECONNECT", &lv_font_montserrat_12, UI_TEXT),
+                 LV_ALIGN_TOP_MID, 0, 32);
+    dialog.usb_confirm[0] = add_choice(box, 12, 52, 230, 25, "YES", &lv_font_montserrat_14, UI_MENU_ROW);
+    dialog.usb_confirm[1] = add_choice(box, 12, 80, 230, 25, "NO", &lv_font_montserrat_14, UI_MENU_ROW);
+    lv_obj_align(ui_label(box, "^v SELECT   ENTER OK   < BACK", &lv_font_montserrat_12, UI_TEXT),
+                 LV_ALIGN_BOTTOM_MID, 0, -10);
+}
+
 static void add_shutdown_panel(void)
 {
     lv_obj_t *box = panel(DIALOG_SHUTDOWN, 244, 116, DIALOG_MAGENTA, DIALOG_MAGENTA_EDGE,
@@ -219,6 +256,7 @@ void meter_dialog_init(lv_obj_t *screen)
     add_frequency_panel();
     add_menu_panel();
     add_lan_panels();
+    add_usb_panels();
     add_shutdown_panel();
     ui_show(dialog.overlay, false);
 }
@@ -320,6 +358,14 @@ static void menu_key(BoardKey key, MeterUiAction *action)
                 return;
             }
             break;
+        case MENU_USB:
+            if (enter || key == BOARD_KEY_RIGHT) {
+                dialog.usb_draft = usb_scpi_mode();
+                refresh_usb_choices(dialog.usb_mode, dialog.usb_draft);
+                show_dialog(DIALOG_USB_MODE);
+                return;
+            }
+            break;
         case MENU_COUNT:
             break;
         }
@@ -353,6 +399,42 @@ static void lan_exit_key(BoardKey key)
     } else if (key == BOARD_KEY_ENTER) {
         const bool leave = !dialog.lan_exit_yes || lan_settings_apply();
         show_dialog(leave ? DIALOG_MENU : DIALOG_LAN);
+    }
+}
+
+static void usb_mode_key(BoardKey key)
+{
+    if (key == BOARD_KEY_UP || key == BOARD_KEY_DOWN) {
+        dialog.usb_draft = dialog.usb_draft == USB_SCPI_CDC ? USB_SCPI_TMC : USB_SCPI_CDC;
+        refresh_usb_choices(dialog.usb_mode, dialog.usb_draft);
+    } else if (key == BOARD_KEY_LEFT || key == BOARD_KEY_MENU) {
+        show_dialog(DIALOG_MENU);
+    } else if (key == BOARD_KEY_ENTER || key == BOARD_KEY_RIGHT) {
+        if (dialog.usb_draft == usb_scpi_mode()) {
+            show_dialog(DIALOG_MENU);
+        } else {
+            dialog.usb_confirm_yes = false;
+            refresh_usb_choices(dialog.usb_confirm, 1);
+            show_dialog(DIALOG_USB_CONFIRM);
+        }
+    }
+}
+
+static void usb_confirm_key(BoardKey key)
+{
+    if (key == BOARD_KEY_UP || key == BOARD_KEY_DOWN) {
+        dialog.usb_confirm_yes = !dialog.usb_confirm_yes;
+        refresh_usb_choices(dialog.usb_confirm, dialog.usb_confirm_yes ? 0 : 1);
+    } else if (key == BOARD_KEY_LEFT || key == BOARD_KEY_MENU) {
+        show_dialog(DIALOG_USB_MODE);
+    } else if (key == BOARD_KEY_ENTER) {
+        if (dialog.usb_confirm_yes) {
+            usb_scpi_set_mode(dialog.usb_draft);
+            refresh_menu();
+            show_dialog(DIALOG_MENU);
+        } else {
+            show_dialog(DIALOG_USB_MODE);
+        }
     }
 }
 
@@ -397,6 +479,12 @@ bool meter_dialog_handle_key(BoardKey key, MeterUiAction *action)
         return true;
     case DIALOG_LAN_EXIT:
         lan_exit_key(key);
+        return true;
+    case DIALOG_USB_MODE:
+        usb_mode_key(key);
+        return true;
+    case DIALOG_USB_CONFIRM:
+        usb_confirm_key(key);
         return true;
     case DIALOG_SHUTDOWN:
         shutdown_key(key, action);
