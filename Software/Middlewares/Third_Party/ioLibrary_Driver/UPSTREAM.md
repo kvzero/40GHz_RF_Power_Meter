@@ -10,3 +10,5 @@ Keil selects the target chip with `_WIZCHIP_=W5500`.
 The DHCP port bounds datagram and option reads to the receive buffer. It advances
 the DHCPDECLINE delay in `DHCP_run()` so one task can drive the protocol and its clock.
 The DHCP hostname begins with `RF-Power-Meter-` and includes the MAC suffix.
+An acquisition transport lets DHCP keep its discovery state and timers when
+Auto IP takes ownership of the interface. Renewal uses the W5500 UDP socket.

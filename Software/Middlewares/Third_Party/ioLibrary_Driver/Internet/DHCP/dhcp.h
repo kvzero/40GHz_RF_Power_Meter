@@ -71,6 +71,7 @@ extern "C" {
 /* UDP port numbers for DHCP */
 #define DHCP_SERVER_PORT      	67	      ///< DHCP server port number
 #define DHCP_CLIENT_PORT         68	      ///< DHCP client port number
+#define DHCP_MESSAGE_CAPACITY   548
 
 
 #define MAGIC_COOKIE             0x63825363  ///< You should not modify it number.
@@ -86,7 +87,8 @@ enum {
     DHCP_IP_ASSIGN,   ///< First Occupy IP from DHPC server      (if cbfunc == null, act as default default_ip_assign)
     DHCP_IP_CHANGED,  ///< Change IP address by new ip from DHCP (if cbfunc == null, act as default default_ip_update)
     DHCP_IP_LEASED,   ///< Stand by
-    DHCP_STOPPED      ///< Stop processing DHCP protocol
+    DHCP_STOPPED,     ///< Stop processing DHCP protocol
+    DHCP_LEASE_LOST,  ///< Renewal failed and acquisition must restart
 };
 
 /*
@@ -95,6 +97,18 @@ enum {
     @param buf - buffer for processing DHCP message
 */
 void DHCP_init(uint8_t s, uint8_t * buf);
+
+typedef enum { DHCP_PROBE_PENDING, DHCP_PROBE_FREE, DHCP_PROBE_CONFLICT } DhcpProbeResult;
+
+/** Alternate transport for acquisition while an IPv4 link-local address is active. */
+typedef struct {
+    void (*broadcast)(const uint8_t *message, uint16_t length);
+    int32_t (*receive)(uint8_t *message, uint16_t capacity, uint8_t server[4]);
+    DhcpProbeResult (*probe)(const uint8_t address[4]);
+} DhcpAcquisitionTransport;
+
+/** Switch transport without restarting discovery or resetting its timers. NULL restores UDP. */
+void DHCP_set_acquisition_transport(const DhcpAcquisitionTransport *transport);
 
 /*
     @brief DHCP 1s Tick Timer handler

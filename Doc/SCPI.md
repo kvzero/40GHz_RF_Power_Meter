@@ -11,6 +11,10 @@ All interfaces use the same SCPI command engine and error queue.
 - **USBTMC** uses the USBTMC 1.0 instrument class. It accepts a complete
   program message at EOM and returns the result as a device-dependent reply.
 
+In LAN DHCP mode, the instrument starts Auto IP probing after 15 seconds without
+a lease and keeps looking for a DHCP server while serving the link-local address.
+When a DHCP lease becomes active, reconnect Ethernet sessions at the new address.
+
 Select **SYSTEM MENU > USB MODE**, choose CDC or USBTMC, and confirm **YES**
 to reconnect with the selected interface. Reopen the host session after the
 switch. The mode is held in RAM and startup selects CDC. CDC uses `0483:5740`

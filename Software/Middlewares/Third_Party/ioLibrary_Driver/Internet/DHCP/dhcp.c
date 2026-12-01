@@ -68,6 +68,7 @@
 #define STATE_DHCP_REREQUEST     4        ///< send REQUEST for maintaining leased IP
 #define STATE_DHCP_DECLINED      5        ///< Wait before sending a new DISCOVER
 #define STATE_DHCP_STOP          6        ///< Stop processing DHCP
+#define STATE_DHCP_CHECK         7        ///< Check the acknowledged address
 
 #define DHCP_FLAGSBROADCAST      0x8000   ///< The broadcast value of flags in @ref RIP_MSG 
 #define DHCP_FLAGSUNICAST        0x0000   ///< The unicast   value of flags in @ref RIP_MSG
@@ -96,7 +97,7 @@
 #define INFINITE_LEASETIME       0xffffffff	///< Infinite lease time
 
 #define OPT_SIZE                 312               /// Max OPT size of @ref RIP_MSG
-#define RIP_MSG_SIZE             (236+OPT_SIZE)    /// Max size of @ref RIP_MSG
+#define RIP_MSG_SIZE             DHCP_MESSAGE_CAPACITY
 
 /*
     @brief DHCP option and value (cf. RFC1533)
@@ -213,6 +214,7 @@ uint32_t dhcp_tick_next    			= DHCP_WAIT_TIME ;
 uint32_t DHCP_XID;      // Any number
 
 RIP_MSG* pDHCPMSG;      // Buffer pointer for DHCP processing
+static const DhcpAcquisitionTransport *acquisition_transport;
 
 uint8_t HOST_NAME[] = DCHP_HOST_NAME;
 
@@ -229,6 +231,25 @@ void (*dhcp_ip_update)(void)   = default_ip_update;     /* handler to be called 
 void (*dhcp_ip_conflict)(void) = default_ip_conflict;   /* handler to be called when the IP address from DHCP server is conflict */
 
 void reg_dhcp_cbfunc(void(*ip_assign)(void), void(*ip_update)(void), void(*ip_conflict)(void));
+
+void DHCP_set_acquisition_transport(const DhcpAcquisitionTransport *transport) {
+    if (acquisition_transport == NULL && transport != NULL) {
+        close(DHCP_SOCKET);
+    }
+    acquisition_transport = transport;
+}
+
+static void send_dhcp_message(uint8_t ip[4]) {
+    if (acquisition_transport != NULL) {
+        acquisition_transport->broadcast((const uint8_t *)pDHCPMSG, RIP_MSG_SIZE);
+        return;
+    }
+#if ((_WIZCHIP_ == 6100) || (_WIZCHIP_ == 6300))
+    sendto(DHCP_SOCKET, (uint8_t *)pDHCPMSG, RIP_MSG_SIZE, ip, DHCP_SERVER_PORT, 4);
+#else
+    sendto(DHCP_SOCKET, (uint8_t *)pDHCPMSG, RIP_MSG_SIZE, ip, DHCP_SERVER_PORT);
+#endif
+}
 
 char NibbleToHex(uint8_t nibble);
 
@@ -398,6 +419,8 @@ void makeDHCPMSG(void) {
 
 /* SEND DHCP DISCOVER */
 void send_DHCP_DISCOVER(void) {
+    memset(DHCP_SIP, 0, sizeof(DHCP_SIP));
+    memset(DHCP_REAL_SIP, 0, sizeof(DHCP_REAL_SIP));
     uint16_t i;
     uint8_t ip[4];
     uint16_t k = 0;
@@ -468,16 +491,7 @@ void send_DHCP_DISCOVER(void) {
     printf("> Send DHCP_DISCOVER\r\n");
 #endif
 
-#if 1
-    // 20231016 taylor//teddy 240122
-#if ((_WIZCHIP_ == 6100)|| (_WIZCHIP_ == 6300))
-    sendto(DHCP_SOCKET, (uint8_t *)pDHCPMSG, RIP_MSG_SIZE, ip, DHCP_SERVER_PORT, 4);
-#else
-    sendto(DHCP_SOCKET, (uint8_t *)pDHCPMSG, RIP_MSG_SIZE, ip, DHCP_SERVER_PORT);
-#endif
-#else
-    sendto(DHCP_SOCKET, (uint8_t *)pDHCPMSG, RIP_MSG_SIZE, ip, DHCP_SERVER_PORT);
-#endif
+    send_dhcp_message(ip);
 }
 
 /* SEND DHCP REQUEST */
@@ -573,16 +587,7 @@ void send_DHCP_REQUEST(void) {
     printf("> Send DHCP_REQUEST\r\n");
 #endif
 
-#if 1
-    // 20231016 taylor//teddy 240122
-#if ((_WIZCHIP_ == 6100) || (_WIZCHIP_ == 6300))
-    sendto(DHCP_SOCKET, (uint8_t *)pDHCPMSG, RIP_MSG_SIZE, ip, DHCP_SERVER_PORT, 4);
-#else
-    sendto(DHCP_SOCKET, (uint8_t *)pDHCPMSG, RIP_MSG_SIZE, ip, DHCP_SERVER_PORT);
-#endif
-#else
-    sendto(DHCP_SOCKET, (uint8_t *)pDHCPMSG, RIP_MSG_SIZE, ip, DHCP_SERVER_PORT);
-#endif
+    send_dhcp_message(ip);
 
 }
 
@@ -644,28 +649,18 @@ void send_DHCP_DECLINE(void) {
     printf("\r\n> Send DHCP_DECLINE\r\n");
 #endif
 
-#if 1
-    // 20231016 taylor//teddy 240122
-#if ((_WIZCHIP_ == 6100) || (_WIZCHIP_ == 6300))
-    sendto(DHCP_SOCKET, (uint8_t *)pDHCPMSG, RIP_MSG_SIZE, ip, DHCP_SERVER_PORT, 4);
-#else
-    sendto(DHCP_SOCKET, (uint8_t *)pDHCPMSG, RIP_MSG_SIZE, ip, DHCP_SERVER_PORT);
-#endif
-#else
-    sendto(DHCP_SOCKET, (uint8_t *)pDHCPMSG, RIP_MSG_SIZE, ip, DHCP_SERVER_PORT);
-#endif
+    send_dhcp_message(ip);
 }
 
-/* PARSE REPLY pDHCPMSG */
-int8_t parseDHCPMSG(void) {
-    uint8_t svr_addr[6];
-    uint16_t svr_port;
-    uint8_t *message = (uint8_t *)pDHCPMSG;
-    int32_t len;
-
+static int32_t receive_dhcp_message(uint8_t *message, uint8_t svr_addr[6]) {
+    if (acquisition_transport != NULL) {
+        return acquisition_transport->receive(message, sizeof(*pDHCPMSG), svr_addr);
+    }
     if (getSn_RX_RSR(DHCP_SOCKET) == 0) {
         return 0;
     }
+    uint16_t svr_port;
+    int32_t len;
 #if ((_WIZCHIP_ == 6100) || (_WIZCHIP_ == 6300))
     uint8_t addr_len;
     len = recvfrom(DHCP_SOCKET, message, sizeof(*pDHCPMSG), svr_addr, &svr_port, &addr_len);
@@ -697,6 +692,14 @@ int8_t parseDHCPMSG(void) {
         return 0;
     }
 
+    return svr_port == DHCP_SERVER_PORT ? len : 0;
+}
+
+/* PARSE REPLY pDHCPMSG */
+int8_t parseDHCPMSG(void) {
+    uint8_t svr_addr[6];
+    uint8_t *message = (uint8_t *)pDHCPMSG;
+    const int32_t len = receive_dhcp_message(message, svr_addr);
     const size_t header_size = 240;
     const uint8_t expected_cookie[] = {0x63, 0x82, 0x53, 0x63};
     const uint8_t expected_xid[] = {
@@ -704,7 +707,7 @@ int8_t parseDHCPMSG(void) {
         (uint8_t)(DHCP_XID >> 8), (uint8_t)DHCP_XID,
     };
     const uint8_t zero_ip[4] = {0};
-    if ((size_t)len < header_size || svr_port != DHCP_SERVER_PORT ||
+    if (len < (int32_t)header_size ||
         pDHCPMSG->op != DHCP_BOOTREPLY ||
         memcmp(pDHCPMSG->chaddr, DHCP_CHADDR, sizeof(DHCP_CHADDR)) != 0 ||
         memcmp(&pDHCPMSG->xid, expected_xid, sizeof(expected_xid)) != 0 ||
@@ -804,12 +807,12 @@ uint8_t DHCP_run(void) {
         dhcp_state = STATE_DHCP_INIT;
     }
 
-    if (getSn_SR(DHCP_SOCKET) != SOCK_UDP) {
+    if (acquisition_transport == NULL && getSn_SR(DHCP_SOCKET) != SOCK_UDP) {
         socket(DHCP_SOCKET, Sn_MR_UDP, DHCP_CLIENT_PORT, 0x00);
     }
 
     ret = DHCP_RUNNING;
-    type = parseDHCPMSG();
+    type = dhcp_state == STATE_DHCP_CHECK ? 0 : parseDHCPMSG();
 
     switch (dhcp_state) {
     case STATE_DHCP_INIT     :
@@ -843,12 +846,15 @@ uint8_t DHCP_run(void) {
 #ifdef _DHCP_DEBUG_
             printf("> Receive DHCP_ACK\r\n");
 #endif
-            if (check_DHCP_leasedIP()) {
+            if (acquisition_transport != NULL) {
+                dhcp_state = STATE_DHCP_CHECK;
+            } else if (check_DHCP_leasedIP()) {
                 // Network info assignment from DHCP
                 dhcp_ip_assign();
                 reset_DHCP_timeout();
 
                 dhcp_state = STATE_DHCP_LEASED;
+                ret = DHCP_IP_ASSIGN;
             } else {
                 // IP address conflict occurred
                 reset_DHCP_timeout();
@@ -863,11 +869,29 @@ uint8_t DHCP_run(void) {
 
             reset_DHCP_timeout();
 
-            dhcp_state = STATE_DHCP_DISCOVER;
+            dhcp_state = STATE_DHCP_INIT;
         } else {
             ret = check_DHCP_timeout();
         }
         break;
+
+    case STATE_DHCP_CHECK: {
+        const DhcpProbeResult probe = acquisition_transport->probe(DHCP_allocated_ip);
+        if (probe == DHCP_PROBE_PENDING) {
+            break;
+        }
+        reset_DHCP_timeout();
+        if (probe == DHCP_PROBE_FREE) {
+            dhcp_ip_assign();
+            dhcp_state = STATE_DHCP_LEASED;
+            ret = DHCP_IP_ASSIGN;
+        } else {
+            send_DHCP_DECLINE();
+            dhcp_ip_conflict();
+            dhcp_state = STATE_DHCP_DECLINED;
+        }
+        break;
+    }
 
     case STATE_DHCP_LEASED :
         ret = DHCP_IP_LEASED;
@@ -923,9 +947,13 @@ uint8_t DHCP_run(void) {
 
             reset_DHCP_timeout();
 
-            dhcp_state = STATE_DHCP_DISCOVER;
+            dhcp_state = STATE_DHCP_INIT;
+            ret = DHCP_LEASE_LOST;
         } else {
             ret = check_DHCP_timeout();
+            if (ret == DHCP_RUNNING) {
+                ret = DHCP_IP_LEASED;
+            }
         }
         break;
     default :
@@ -936,7 +964,10 @@ uint8_t DHCP_run(void) {
 }
 
 void    DHCP_stop(void) {
-    close(DHCP_SOCKET);
+    if (acquisition_transport == NULL) {
+        close(DHCP_SOCKET);
+    }
+    acquisition_transport = NULL;
     dhcp_state = STATE_DHCP_STOP;
 }
 
@@ -980,9 +1011,11 @@ uint8_t check_DHCP_timeout(void) {
             ret = DHCP_FAILED;
             break;
         case STATE_DHCP_REQUEST:
+            dhcp_state = STATE_DHCP_INIT;
+            break;
         case STATE_DHCP_REREQUEST:
-            send_DHCP_DISCOVER();
-            dhcp_state = STATE_DHCP_DISCOVER;
+            dhcp_state = STATE_DHCP_INIT;
+            ret = DHCP_LEASE_LOST;
             break;
         default :
             break;
@@ -1060,6 +1093,8 @@ void DHCP_init(uint8_t s, uint8_t * buf) {
     dhcp_lease_time = INFINITE_LEASETIME;
 
     DHCP_SOCKET = s; // SOCK_DHCP
+    memset(DHCP_SIP, 0, sizeof(DHCP_SIP));
+    memset(DHCP_REAL_SIP, 0, sizeof(DHCP_REAL_SIP));
     pDHCPMSG = (RIP_MSG*)buf;
     DHCP_XID = 0x12345678;
     {

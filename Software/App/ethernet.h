@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 typedef enum {
-    ETHERNET_ADDRESS_DHCP,     /* Use AutoIP if the initial DHCP attempt times out. */
+    ETHERNET_ADDRESS_DHCP,     /* Keep seeking a DHCP lease while using Auto IP. */
     ETHERNET_ADDRESS_AUTO_IP,
     ETHERNET_ADDRESS_STATIC,
 } EthernetAddressMode;

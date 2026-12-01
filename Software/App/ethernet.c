@@ -12,14 +12,14 @@
 
 enum {
     DHCP_SOCKET_NUMBER = 7,
-    DHCP_BUFFER_BYTES = 548,
     DHCP_STARTUP_MS = 15000,
     DHCP_POLL_TICKS = 25,
     LINK_POLL_TICKS = 100,
     SCPI_POLL_TICKS = 5,
 };
 
-static uint32_t dhcp_buffer[DHCP_BUFFER_BYTES / sizeof(uint32_t)];
+static uint32_t dhcp_buffer[DHCP_MESSAGE_CAPACITY / sizeof(uint32_t)];
+static uint32_t dhcp_last_second;
 static EthernetConfig configuration = {
     .mode = ETHERNET_ADDRESS_DHCP,
     .ip = {192, 168, 77, 2},
@@ -108,7 +108,7 @@ static bool service_session(void)
     case ETHERNET_AUTO_IP_ACTIVE:
     case ETHERNET_STATIC_ACTIVE:
         scpi_tcp_poll();
-        /* Auto IP retains socket 0 for ARP. DHCP retains socket 7 for renewal. */
+        /* Auto IP shares socket 0 with DHCP discovery, leaving socket 7 for SRQ. */
         vxi11_poll(status.address_status == ETHERNET_AUTO_IP_ACTIVE ? DHCP_SOCKET_NUMBER : 0);
         break;
     default:
@@ -152,35 +152,65 @@ static void request_dhcp_address(void)
     publish_status(ETHERNET_DHCP_REQUESTING, NULL);
 }
 
-static void run_dhcp(void)
+static void dhcp_address_conflict(void)
 {
-    uint32_t started = HAL_GetTick();
-    uint32_t last_second = started;
-    bool leased = false;
-    publish_status(ETHERNET_DHCP_REQUESTING, NULL);
+    /* Rejecting a DHCP offer leaves any existing link-local address in service. */
+    if (status.address_status == ETHERNET_DHCP_ACTIVE) {
+        request_dhcp_address();
+    }
+}
+
+static uint8_t poll_dhcp(uint32_t now)
+{
+    while (now - dhcp_last_second >= 1000U) {
+        dhcp_last_second += 1000U;
+        DHCP_time_handler();
+    }
+    return DHCP_run();
+}
+
+static bool service_dhcp_fallback(void)
+{
+    if (!service_session()) {
+        return false;
+    }
+    poll_dhcp(HAL_GetTick());
+    return status.address_status != ETHERNET_DHCP_ACTIVE;
+}
+
+static uint32_t start_dhcp(void)
+{
+    request_dhcp_address();
     DHCP_init(DHCP_SOCKET_NUMBER, (uint8_t *)dhcp_buffer);
-    reg_dhcp_cbfunc(apply_dhcp_address, apply_dhcp_address, request_dhcp_address);
+    dhcp_last_second = HAL_GetTick();
+    return dhcp_last_second;
+}
+
+static void run_dhcp(const AutoIpSession *auto_ip)
+{
+    uint32_t started = start_dhcp();
+    reg_dhcp_cbfunc(apply_dhcp_address, apply_dhcp_address, dhcp_address_conflict);
 
     while (service_session()) {
         const uint32_t now = HAL_GetTick();
-        while (now - last_second >= 1000U) {
-            last_second += 1000U;
-            DHCP_time_handler();
-        }
-
-        const uint8_t result = DHCP_run();
-        const bool has_address = result == DHCP_IP_LEASED || result == DHCP_IP_CHANGED ||
-                                 result == DHCP_IP_ASSIGN;
-        if (leased && !has_address) {
-            request_dhcp_address();
+        const uint8_t result = poll_dhcp(now);
+        bool leased = status.address_status == ETHERNET_DHCP_ACTIVE;
+        if (result == DHCP_LEASE_LOST) {
             DHCP_stop();
-            DHCP_init(DHCP_SOCKET_NUMBER, (uint8_t *)dhcp_buffer);
-            started = now;
-            last_second = now;
+            started = start_dhcp();
+            continue;
         }
-        leased = has_address;
         if (!leased && now - started >= DHCP_STARTUP_MS) {
-            break;
+            AutoIpSession fallback = *auto_ip;
+            fallback.active = service_dhcp_fallback;
+            DHCP_set_acquisition_transport(&auto_ip_dhcp_transport);
+            auto_ip_run(&fallback);
+            if (status.address_status != ETHERNET_DHCP_ACTIVE) {
+                break;
+            }
+            /* The bound client uses UDP again once the link-local session exits. */
+            DHCP_set_acquisition_transport(NULL);
+            leased = true;
         }
         osDelay(leased ? SCPI_POLL_TICKS : DHCP_POLL_TICKS);
     }
@@ -237,13 +267,10 @@ void ethernet_run(void)
 
         if (config.mode == ETHERNET_ADDRESS_STATIC) {
             run_static(&config);
+        } else if (config.mode == ETHERNET_ADDRESS_DHCP) {
+            run_dhcp(&auto_ip);
         } else {
-            if (config.mode == ETHERNET_ADDRESS_DHCP) {
-                run_dhcp();
-            }
-            if (service_session()) {
-                auto_ip_run(&auto_ip);
-            }
+            auto_ip_run(&auto_ip);
         }
         clear_ipv4();
         osDelay(LINK_POLL_TICKS);
