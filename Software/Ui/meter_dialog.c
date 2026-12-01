@@ -1,6 +1,7 @@
 #include "meter_dialog.h"
 #include "lan_settings.h"
 #include "meter.h"
+#include "meter_task.h"
 #include "ui_widgets.h"
 #include "usb_scpi.h"
 #include <stdio.h>
@@ -464,6 +465,10 @@ bool meter_dialog_handle_key(BoardKey key, MeterUiAction *action)
             refresh_shutdown();
             show_dialog(DIALOG_SHUTDOWN);
         }
+        return true;
+    }
+
+    if (meter_task_remote() && dialog.active != DIALOG_SHUTDOWN) {
         return true;
     }
 

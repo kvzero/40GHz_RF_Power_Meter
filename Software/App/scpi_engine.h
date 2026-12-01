@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 enum {
-    SCPI_PROGRAM_CAPACITY = 256,
+    SCPI_PROGRAM_CAPACITY = 1024,
     SCPI_REPLY_CAPACITY = 512,
 };
 
@@ -18,6 +18,7 @@ typedef struct {
 typedef struct {
     uint32_t session;
     bool reply_ready;
+    bool output_pending;
     ScpiReply reply;
 } ScpiEndpoint;
 
@@ -40,5 +41,20 @@ bool scpi_submit_overrun(ScpiEndpoint *endpoint);
 
 /** Take the result of a completed request. An empty reply completes a write command. */
 bool scpi_take_reply(ScpiEndpoint *endpoint, ScpiReply *reply);
+
+/** Clear Message Available for an endpoint after its transport delivers the reply. */
+void scpi_reply_consumed(ScpiEndpoint *endpoint);
+
+typedef struct {
+    uint8_t byte;
+    bool requesting_service;
+    uint32_t service_sequence;
+} ScpiStatusByte;
+
+/** Read the instrument status. A serial poll consumes the RQS latch. */
+ScpiStatusByte scpi_status_byte(bool serial_poll);
+
+/** True when the worker's current command has lost its original transport session. */
+bool scpi_request_cancelled(void);
 
 #endif

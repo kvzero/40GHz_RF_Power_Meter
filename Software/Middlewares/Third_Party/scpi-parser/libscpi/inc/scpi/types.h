@@ -419,6 +419,7 @@ extern "C" {
         scpi_write_control_t control;
         scpi_command_callback_t flush;
         scpi_command_callback_t reset;
+        scpi_bool_t (*cancelled)(scpi_t *context);
     };
 
     struct _scpi_t {

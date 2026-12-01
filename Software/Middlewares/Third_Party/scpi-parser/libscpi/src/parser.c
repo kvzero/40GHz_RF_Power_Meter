@@ -206,7 +206,7 @@ scpi_bool_t SCPI_Parse(scpi_t * context, char * data, int len) {
     context->output_count = 0;
     context->first_output = TRUE;
 
-    while (1) {
+    while (context->interface->cancelled == NULL || !context->interface->cancelled(context)) {
         r = scpiParser_detectProgramMessageUnit(state, data, len);
 
         if (state->programHeader.type == SCPI_TOKEN_INVALID) {

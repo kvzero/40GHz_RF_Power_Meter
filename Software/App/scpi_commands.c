@@ -5,6 +5,7 @@
 #include "main.h"
 #include "meter.h"
 #include "meter_task.h"
+#include "scpi_engine.h"
 #include <float.h>
 #include <math.h>
 
@@ -65,6 +66,42 @@ static bool primary_channel(scpi_t *context)
 static scpi_result_t identify(scpi_t *context)
 {
     return no_more_parameters(context) ? SCPI_CoreIdnQ(context) : SCPI_RES_ERR;
+}
+
+static scpi_result_t set_event_enable(scpi_t *context)
+{
+    uint32_t value;
+    if (!SCPI_ParamUInt32(context, &value, TRUE) || !no_more_parameters(context)) {
+        return SCPI_RES_ERR;
+    }
+    if (value > UINT8_MAX) {
+        return command_error(context, SCPI_ERROR_DATA_OUT_OF_RANGE);
+    }
+    SCPI_RegSet(context, SCPI_REG_ESE, (scpi_reg_val_t)value);
+    return SCPI_RES_OK;
+}
+
+static scpi_result_t set_service_enable(scpi_t *context)
+{
+    uint32_t value;
+    if (!SCPI_ParamUInt32(context, &value, TRUE) || !no_more_parameters(context)) {
+        return SCPI_RES_ERR;
+    }
+    if (value > UINT8_MAX) {
+        return command_error(context, SCPI_ERROR_DATA_OUT_OF_RANGE);
+    }
+    SCPI_RegSet(context, SCPI_REG_SRE, (scpi_reg_val_t)(value & ~STB_SRQ));
+    return SCPI_RES_OK;
+}
+
+static scpi_result_t read_status_byte(scpi_t *context)
+{
+    if (!no_more_parameters(context)) {
+        return SCPI_RES_ERR;
+    }
+    scpi_engine_sync_status(context);
+    SCPI_ResultUInt32(context, scpi_status_byte(false).byte);
+    return SCPI_RES_OK;
 }
 
 static scpi_result_t read_error(scpi_t *context)
@@ -158,6 +195,9 @@ static scpi_result_t read_raw_detector(scpi_t *context)
     bool boundary_seen = false;
     uint32_t boundary_sequence = 0;
     do {
+        if (scpi_request_cancelled()) {
+            return SCPI_RES_OK;
+        }
         const AcquisitionDetector sample = acquisition_detector();
         if (sample.valid && (int32_t)(sample.timestamp_ms - started_ms) > 0) {
             if (boundary_seen && sample.sequence != boundary_sequence) {
@@ -176,6 +216,16 @@ static scpi_result_t read_raw_detector(scpi_t *context)
 
 const scpi_command_t scpi_commands[] = {
     { "*IDN?", identify },
+    { "*CLS", SCPI_CoreCls },
+    { "*ESE", set_event_enable },
+    { "*ESE?", SCPI_CoreEseQ },
+    { "*ESR?", SCPI_CoreEsrQ },
+    { "*OPC", SCPI_CoreOpc },
+    { "*OPC?", SCPI_CoreOpcQ },
+    { "*SRE", set_service_enable },
+    { "*SRE?", SCPI_CoreSreQ },
+    { "*STB?", read_status_byte },
+    { "*WAI", SCPI_CoreWai },
     { "SYSTem:ERRor?", read_error },
     { "[:SENSe#]:FREQuency[:CW]", set_frequency },
     { "[:SENSe#]:FREQuency[:CW]?", read_frequency },

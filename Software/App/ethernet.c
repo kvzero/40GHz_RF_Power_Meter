@@ -6,6 +6,7 @@
 #include "main.h"
 #include "scpi_tcp.h"
 #include "task.h"
+#include "vxi11.h"
 #include "w5500_port.h"
 #include <string.h>
 
@@ -107,6 +108,8 @@ static bool service_session(void)
     case ETHERNET_AUTO_IP_ACTIVE:
     case ETHERNET_STATIC_ACTIVE:
         scpi_tcp_poll();
+        /* Auto IP retains socket 0 for ARP. DHCP retains socket 7 for renewal. */
+        vxi11_poll(status.address_status == ETHERNET_AUTO_IP_ACTIVE ? DHCP_SOCKET_NUMBER : 0);
         break;
     default:
         break;
@@ -117,6 +120,7 @@ static bool service_session(void)
 static void apply_address(wiz_NetInfo *settings, EthernetAddressStatus address_status)
 {
     scpi_tcp_stop();
+    vxi11_stop();
     getSHAR(settings->mac);
     wizchip_setnetinfo(settings);
     publish_status(address_status, settings);
@@ -135,6 +139,7 @@ static void apply_dhcp_address(void)
 static void clear_ipv4(void)
 {
     scpi_tcp_stop();
+    vxi11_stop();
     uint8_t zero[4] = {0};
     setSIPR(zero);
     setGAR(zero);
@@ -179,6 +184,7 @@ static void run_dhcp(void)
         }
         osDelay(leased ? SCPI_POLL_TICKS : DHCP_POLL_TICKS);
     }
+    vxi11_stop();
     DHCP_stop();
 }
 

@@ -136,6 +136,7 @@ static bool finish_sending(void)
     }
     server.reply.length = 0;
     server.reply_sent = 0;
+    scpi_reply_consumed(&server.endpoint);
     return true;
 }
 

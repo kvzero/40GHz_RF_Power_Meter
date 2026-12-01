@@ -26,6 +26,17 @@ typedef struct {
 
 static osMessageQueueId_t frequency_requests;
 static osMessageQueueId_t frequency_replies;
+static volatile bool remote_panel;
+
+void meter_task_set_remote(bool remote)
+{
+    remote_panel = remote;
+}
+
+bool meter_task_remote(void)
+{
+    return remote_panel;
+}
 
 static bool request_frequency(FrequencyRequest request, uint16_t *actual)
 {

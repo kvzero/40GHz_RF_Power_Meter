@@ -1685,6 +1685,21 @@
               <FileType>1</FileType>
               <FilePath>../App/scpi_tcp.c</FilePath>
             </File>
+            <File>
+              <FileName>onc_rpc.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/onc_rpc.c</FilePath>
+            </File>
+            <File>
+              <FileName>vxi11.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/vxi11.c</FilePath>
+            </File>
+            <File>
+              <FileName>vxi11_core.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/vxi11_core.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>

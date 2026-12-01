@@ -110,6 +110,7 @@ static void poll_cdc(void)
         }
         exchange.reply.length = 0;
         exchange.reply_offset = 0;
+        scpi_reply_consumed(&endpoint);
     }
 
     if (!exchange.waiting) {
@@ -216,6 +217,7 @@ bool tud_usbtmc_msgBulkIn_complete_cb(void)
     if (exchange.reply_offset == exchange.reply.length) {
         exchange.reply.length = 0;
         exchange.reply_offset = 0;
+        scpi_reply_consumed(&endpoint);
     }
     return tud_usbtmc_start_bus_read();
 }
