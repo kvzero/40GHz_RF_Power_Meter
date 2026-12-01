@@ -336,9 +336,9 @@
             <v6Rtti>0</v6Rtti>
             <VariousControls>
               <MiscControls></MiscControls>
-              <Define>USE_HAL_DRIVER,STM32F407xx,LV_CONF_INCLUDE_SIMPLE,_WIZCHIP_=W5500</Define>
+              <Define>USE_HAL_DRIVER,STM32F407xx,LV_CONF_INCLUDE_SIMPLE,_WIZCHIP_=W5500,SCPI_USER_CONFIG</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;../App;../Bsp;../Ui;../Middlewares/Third_Party/lvgl;../Drivers/STM32F4xx_HAL_Driver/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F4xx/Include;../Drivers/CMSIS/Include;../USB_DEVICE/App;../USB_DEVICE/Target;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F;../Middlewares/ST/STM32_USB_Device_Library/Core/Inc;../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc;../Middlewares/Third_Party/ioLibrary_Driver/Ethernet;../Middlewares/Third_Party/ioLibrary_Driver/Internet/DHCP</IncludePath>
+              <IncludePath>../Core/Inc;../App;../Bsp;../Ui;../Middlewares/Third_Party/lvgl;../Drivers/STM32F4xx_HAL_Driver/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F4xx/Include;../Drivers/CMSIS/Include;../USB_DEVICE/App;../USB_DEVICE/Target;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F;../Middlewares/ST/STM32_USB_Device_Library/Core/Inc;../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc;../Middlewares/Third_Party/ioLibrary_Driver/Ethernet;../Middlewares/Third_Party/ioLibrary_Driver/Internet/DHCP;../Middlewares/Third_Party/scpi-parser/libscpi/inc</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -2079,6 +2079,21 @@
               <FileType>1</FileType>
               <FilePath>../App/meter_task.c</FilePath>
             </File>
+            <File>
+              <FileName>scpi_commands.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/scpi_commands.c</FilePath>
+            </File>
+            <File>
+              <FileName>scpi_engine.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/scpi_engine.c</FilePath>
+            </File>
+            <File>
+              <FileName>scpi_tcp.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/scpi_tcp.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -2163,6 +2178,56 @@
               <FileName>dhcp.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Middlewares/Third_Party/ioLibrary_Driver/Internet/DHCP/dhcp.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Middlewares/libscpi</GroupName>
+          <Files>
+            <File>
+              <FileName>error.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Middlewares/Third_Party/scpi-parser/libscpi/src/error.c</FilePath>
+            </File>
+            <File>
+              <FileName>expression.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Middlewares/Third_Party/scpi-parser/libscpi/src/expression.c</FilePath>
+            </File>
+            <File>
+              <FileName>fifo.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Middlewares/Third_Party/scpi-parser/libscpi/src/fifo.c</FilePath>
+            </File>
+            <File>
+              <FileName>ieee488.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Middlewares/Third_Party/scpi-parser/libscpi/src/ieee488.c</FilePath>
+            </File>
+            <File>
+              <FileName>lexer.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Middlewares/Third_Party/scpi-parser/libscpi/src/lexer.c</FilePath>
+            </File>
+            <File>
+              <FileName>minimal.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Middlewares/Third_Party/scpi-parser/libscpi/src/minimal.c</FilePath>
+            </File>
+            <File>
+              <FileName>parser.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Middlewares/Third_Party/scpi-parser/libscpi/src/parser.c</FilePath>
+            </File>
+            <File>
+              <FileName>units.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Middlewares/Third_Party/scpi-parser/libscpi/src/units.c</FilePath>
+            </File>
+            <File>
+              <FileName>utils.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Middlewares/Third_Party/scpi-parser/libscpi/src/utils.c</FilePath>
             </File>
           </Files>
         </Group>

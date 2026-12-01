@@ -7,7 +7,7 @@ static unsigned history_next;
 void meter_init(float probe_dbm)
 {
     status = (MeterStatus){
-        .frequency_10mhz = 1000,
+        .frequency_10mhz = METER_FREQ_DEFAULT_10MHZ,
         .unit = METER_UNIT_DBM,
         .average = METER_AVERAGE_AUTO,
     };
@@ -83,7 +83,11 @@ void meter_step_average(int direction)
                                     % METER_AVERAGE_COUNT);
 }
 
-void meter_set_frequency(uint16_t frequency_10mhz)
+bool meter_set_frequency(uint16_t frequency_10mhz)
 {
+    if (frequency_10mhz < METER_FREQ_MIN_10MHZ || frequency_10mhz > METER_FREQ_MAX_10MHZ) {
+        return false;
+    }
     status.frequency_10mhz = frequency_10mhz;
+    return true;
 }

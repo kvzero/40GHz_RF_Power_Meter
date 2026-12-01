@@ -33,6 +33,7 @@ static struct {
     AcquisitionTemperature value;
     uint32_t timestamp_ms;
 } latest_temperature;
+static AcquisitionDetector latest_detector;
 
 void HAL_GPIO_EXTI_Callback(uint16_t pin)
 {
@@ -61,6 +62,14 @@ static void publish(AcquisitionState *state, AcquisitionEventKind kind, int32_t 
         taskENTER_CRITICAL();
         latest_temperature.value = event.temperature;
         latest_temperature.timestamp_ms = timestamp_ms;
+        taskEXIT_CRITICAL();
+    } else {
+        taskENTER_CRITICAL();
+        if (kind == ACQUISITION_DETECTOR) {
+            latest_detector = (AcquisitionDetector){timestamp_ms, event.sequence, code, true};
+        } else {
+            latest_detector.valid = false;
+        }
         taskEXIT_CRITICAL();
     }
 
@@ -213,4 +222,12 @@ AcquisitionTemperature acquisition_temperature(void)
         temperature.valid = false;
     }
     return temperature;
+}
+
+AcquisitionDetector acquisition_detector(void)
+{
+    taskENTER_CRITICAL();
+    const AcquisitionDetector sample = latest_detector;
+    taskEXIT_CRITICAL();
+    return sample;
 }

@@ -7,6 +7,7 @@
 enum {
     METER_FREQ_MIN_10MHZ = 1,
     METER_FREQ_MAX_10MHZ = 4000,
+    METER_FREQ_DEFAULT_10MHZ = 1000,
     METER_TREND_CAPACITY = 104,
     METER_RANGE_MIN_DBM = -35,
     METER_RANGE_MAX_DBM = 0,
@@ -48,6 +49,6 @@ void meter_clear_stats(void);
 void meter_toggle_unit(void);
 void meter_set_offset(int offset_db);
 void meter_step_average(int direction);
-void meter_set_frequency(uint16_t frequency_10mhz);
+bool meter_set_frequency(uint16_t frequency_10mhz);
 
 #endif

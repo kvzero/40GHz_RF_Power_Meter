@@ -4,6 +4,7 @@
 #include "cmsis_os2.h"
 #include "dhcp.h"
 #include "main.h"
+#include "scpi_tcp.h"
 #include "task.h"
 #include "w5500_port.h"
 #include <string.h>
@@ -14,6 +15,7 @@ enum {
     DHCP_STARTUP_MS = 15000,
     DHCP_POLL_TICKS = 25,
     LINK_POLL_TICKS = 100,
+    SCPI_POLL_TICKS = 5,
 };
 
 static uint32_t dhcp_buffer[DHCP_BUFFER_BYTES / sizeof(uint32_t)];
@@ -95,13 +97,26 @@ static bool link_up(void)
     return (getPHYCFGR() & PHYCFGR_LNK_ON) != 0;
 }
 
-static bool session_active(void)
+static bool service_session(void)
 {
-    return !config_pending() && link_up();
+    if (config_pending() || !link_up()) {
+        return false;
+    }
+    switch (status.address_status) {
+    case ETHERNET_DHCP_ACTIVE:
+    case ETHERNET_AUTO_IP_ACTIVE:
+    case ETHERNET_STATIC_ACTIVE:
+        scpi_tcp_poll();
+        break;
+    default:
+        break;
+    }
+    return true;
 }
 
 static void apply_address(wiz_NetInfo *settings, EthernetAddressStatus address_status)
 {
+    scpi_tcp_stop();
     getSHAR(settings->mac);
     wizchip_setnetinfo(settings);
     publish_status(address_status, settings);
@@ -119,6 +134,7 @@ static void apply_dhcp_address(void)
 
 static void clear_ipv4(void)
 {
+    scpi_tcp_stop();
     uint8_t zero[4] = {0};
     setSIPR(zero);
     setGAR(zero);
@@ -140,7 +156,7 @@ static void run_dhcp(void)
     DHCP_init(DHCP_SOCKET_NUMBER, (uint8_t *)dhcp_buffer);
     reg_dhcp_cbfunc(apply_dhcp_address, apply_dhcp_address, request_dhcp_address);
 
-    while (session_active()) {
+    while (service_session()) {
         const uint32_t now = HAL_GetTick();
         while (now - last_second >= 1000U) {
             last_second += 1000U;
@@ -161,7 +177,7 @@ static void run_dhcp(void)
         if (!leased && now - started >= DHCP_STARTUP_MS) {
             break;
         }
-        osDelay(DHCP_POLL_TICKS);
+        osDelay(leased ? SCPI_POLL_TICKS : DHCP_POLL_TICKS);
     }
     DHCP_stop();
 }
@@ -185,8 +201,8 @@ static void run_static(const EthernetConfig *config)
     memcpy(settings.sn, config->subnet, sizeof(settings.sn));
     memcpy(settings.gw, config->gateway, sizeof(settings.gw));
     apply_address(&settings, ETHERNET_STATIC_ACTIVE);
-    while (session_active()) {
-        osDelay(LINK_POLL_TICKS);
+    while (service_session()) {
+        osDelay(SCPI_POLL_TICKS);
     }
 }
 
@@ -200,7 +216,7 @@ void ethernet_run(void)
 
     uint8_t mac[6];
     getSHAR(mac);
-    const AutoIpSession auto_ip = { mac, session_active, apply_auto_ip };
+    const AutoIpSession auto_ip = { mac, service_session, apply_auto_ip };
     for (;;) {
         const EthernetConfig config = take_config();
         if (!link_up()) {
@@ -219,7 +235,7 @@ void ethernet_run(void)
             if (config.mode == ETHERNET_ADDRESS_DHCP) {
                 run_dhcp();
             }
-            if (session_active()) {
+            if (service_session()) {
                 auto_ip_run(&auto_ip);
             }
         }

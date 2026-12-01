@@ -28,6 +28,7 @@
 #include "acquisition.h"
 #include "ethernet.h"
 #include "meter_task.h"
+#include "scpi_engine.h"
 
 /* USER CODE END Includes */
 
@@ -54,7 +55,7 @@
 osThreadId_t defaultTaskHandle;
 const osThreadAttr_t defaultTask_attributes = {
   .name = "defaultTask",
-  .stack_size = 256 * 4,
+  .stack_size = 384 * 4,
   .priority = (osPriority_t) osPriorityNormal,
 };
 
@@ -130,6 +131,7 @@ void MX_FREERTOS_Init(void) {
   /* USER CODE BEGIN RTOS_THREADS */
   acquisition_task_create();
   meter_task_create();
+  scpi_engine_create();
   /* USER CODE END RTOS_THREADS */
 
   /* USER CODE BEGIN RTOS_EVENTS */
