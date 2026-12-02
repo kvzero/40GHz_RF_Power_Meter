@@ -252,7 +252,7 @@
               <IROM>
                 <Type>1</Type>
                 <StartAddress>0x8000000</StartAddress>
-                <Size>0x100000</Size>
+                <Size>0xc0000</Size>
               </IROM>
               <XRAM>
                 <Type>0</Type>
@@ -277,7 +277,7 @@
               <OCR_RVCT4>
                 <Type>1</Type>
                 <StartAddress>0x8000000</StartAddress>
-                <Size>0x100000</Size>
+                <Size>0xc0000</Size>
               </OCR_RVCT4>
               <OCR_RVCT5>
                 <Type>1</Type>
@@ -1661,9 +1661,14 @@
               <FilePath>../App/meter.c</FilePath>
             </File>
             <File>
-              <FileName>meter_demo.c</FileName>
+              <FileName>rf_table.c</FileName>
               <FileType>1</FileType>
-              <FilePath>../App/meter_demo.c</FilePath>
+              <FilePath>../App/rf_table.c</FilePath>
+            </File>
+            <File>
+              <FileName>rf_calibration.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/rf_calibration.c</FilePath>
             </File>
             <File>
               <FileName>meter_task.c</FileName>

@@ -13,11 +13,9 @@ enum {
     FREQUENCY_DIGITS = 4,
     SYSTEM_MENU_WIDTH = 268,
     LAN_MENU_WIDTH = 280,
-    MENU_VISIBLE_ROWS = 5,
     MENU_ROW_TOP = 29,
     MENU_ROW_PITCH = 25,
     MENU_ROW_HEIGHT = 23,
-    MENU_SCROLL_HEIGHT = MENU_VISIBLE_ROWS * MENU_ROW_PITCH - 2,
 };
 
 typedef enum {
@@ -25,7 +23,7 @@ typedef enum {
     DIALOG_USB_MODE, DIALOG_USB_CONFIRM, DIALOG_SHUTDOWN
 } DialogType;
 typedef enum {
-    MENU_UNIT, MENU_ZERO, MENU_OFFSET, MENU_AVERAGE, MENU_CLEAR, MENU_LAN, MENU_USB, MENU_COUNT
+    MENU_UNIT, MENU_OFFSET, MENU_CLEAR, MENU_LAN, MENU_USB, MENU_COUNT
 } MenuItem;
 
 typedef struct {
@@ -37,9 +35,8 @@ static struct {
     lv_obj_t *overlay;
     lv_obj_t *panels[DIALOG_SHUTDOWN + 1];
     Choice digits[FREQUENCY_DIGITS];
-    Choice menu[MENU_VISIBLE_ROWS];
-    lv_obj_t *menu_names[MENU_VISIBLE_ROWS];
-    lv_obj_t *menu_scroll_thumb;
+    Choice menu[MENU_COUNT];
+    lv_obj_t *menu_names[MENU_COUNT];
     Choice lan_exit[2];
     Choice usb_mode[2];
     Choice usb_confirm[2];
@@ -48,7 +45,6 @@ static struct {
     uint16_t frequency_draft;
     unsigned frequency_cursor;
     MenuItem menu_focus;
-    unsigned menu_top;
     bool lan_exit_yes;
     UsbScpiMode usb_draft;
     bool usb_confirm_yes;
@@ -56,9 +52,8 @@ static struct {
 } dialog;
 
 static const uint16_t digit_place[FREQUENCY_DIGITS] = { 1000, 100, 10, 1 };
-static const char *const average_names[] = { "AUTO", "1x", "4x", "16x" };
 static const char *const menu_names[MENU_COUNT] = {
-    "MAIN UNIT", "ZERO CAL", "ATTEN OFFSET", "AVERAGE", "CLEAR STATS", "LAN SETTINGS", "USB MODE",
+    "MAIN UNIT", "ATTEN OFFSET", "CLEAR STATS", "LAN SETTINGS", "USB MODE",
 };
 static const char *const usb_mode_names[] = { "CDC", "USBTMC" };
 
@@ -103,21 +98,14 @@ static void refresh_menu(void)
     char offset[16];
     snprintf(offset, sizeof(offset), "%+.1f dB", (double)meter->offset_db);
     const char *values[MENU_COUNT] = {
-        meter->unit == METER_UNIT_DBM ? "dBm" : "W", "EXEC", offset,
-        average_names[meter->average], "RESET", ">", usb_mode_names[usb_scpi_mode()],
+        meter->unit == METER_UNIT_DBM ? "dBm" : "W", offset, "RESET", ">",
+        usb_mode_names[usb_scpi_mode()],
     };
-    if (dialog.menu_focus < dialog.menu_top) {
-        dialog.menu_top = dialog.menu_focus;
-    } else if (dialog.menu_focus >= dialog.menu_top + MENU_VISIBLE_ROWS) {
-        dialog.menu_top = dialog.menu_focus - MENU_VISIBLE_ROWS + 1;
+    for (unsigned row = 0; row < MENU_COUNT; ++row) {
+        ui_background(dialog.menu[row].box, row == dialog.menu_focus ? UI_MENU_FOCUS : UI_MENU_ROW);
+        ui_text(dialog.menu_names[row], menu_names[row]);
+        ui_text(dialog.menu[row].label, values[row]);
     }
-    for (unsigned row = 0; row < MENU_VISIBLE_ROWS; ++row) {
-        const unsigned item = dialog.menu_top + row;
-        ui_background(dialog.menu[row].box, item == dialog.menu_focus ? UI_MENU_FOCUS : UI_MENU_ROW);
-        ui_text(dialog.menu_names[row], menu_names[item]);
-        ui_text(dialog.menu[row].label, values[item]);
-    }
-    lv_obj_set_y(dialog.menu_scroll_thumb, (lv_coord_t)(MENU_SCROLL_HEIGHT * dialog.menu_top / MENU_COUNT));
 }
 
 static void refresh_lan_exit(void)
@@ -190,18 +178,15 @@ static void add_menu_panel(void)
 {
     lv_obj_t *box = panel(DIALOG_MENU, SYSTEM_MENU_WIDTH, 182, UI_MENU_BG, UI_MENU_EDGE, NULL);
     menu_header(box, SYSTEM_MENU_WIDTH, "SYSTEM MENU");
-    for (unsigned i = 0; i < MENU_VISIBLE_ROWS; ++i) {
+    for (unsigned i = 0; i < MENU_COUNT; ++i) {
         lv_obj_t *row = ui_box(box, 6, MENU_ROW_TOP + i * MENU_ROW_PITCH,
-                               SYSTEM_MENU_WIDTH - 21, MENU_ROW_HEIGHT, UI_MENU_ROW);
+                               SYSTEM_MENU_WIDTH - 16, MENU_ROW_HEIGHT, UI_MENU_ROW);
         dialog.menu_names[i] = ui_label(row, "", &lv_font_montserrat_14, UI_TEXT);
         lv_obj_align(dialog.menu_names[i], LV_ALIGN_LEFT_MID, 8, 0);
         lv_obj_t *value = ui_label(row, "", &lv_font_montserrat_14, UI_TEXT);
         lv_obj_align(value, LV_ALIGN_RIGHT_MID, -8, 0);
         dialog.menu[i] = (Choice){ row, value };
     }
-    lv_obj_t *track = ui_box(box, SYSTEM_MENU_WIDTH - 11, MENU_ROW_TOP, 4, MENU_SCROLL_HEIGHT, UI_MENU_ROW);
-    dialog.menu_scroll_thumb = ui_box(track, 0, 0, 4, MENU_SCROLL_HEIGHT * MENU_VISIBLE_ROWS / MENU_COUNT,
-                                     UI_MENU_EDGE);
     lv_obj_align(ui_label(box, "^v SELECT   <> EDIT   MENU EXIT", &lv_font_montserrat_12, UI_TEXT),
                  LV_ALIGN_BOTTOM_MID, 0, -8);
 }
@@ -313,7 +298,7 @@ static int next_offset_preset(void)
     return presets[0];
 }
 
-static void menu_key(BoardKey key, MeterUiAction *action)
+static void menu_key(BoardKey key)
 {
     if (key == BOARD_KEY_UP || key == BOARD_KEY_DOWN) {
         const int step = key == BOARD_KEY_UP ? -1 : 1;
@@ -331,18 +316,8 @@ static void menu_key(BoardKey key, MeterUiAction *action)
         case MENU_UNIT:
             meter_toggle_unit();
             break;
-        case MENU_ZERO:
-            if (enter) {
-                show_dialog(DIALOG_NONE);
-                *action = METER_UI_ZERO_CAL;
-                return;
-            }
-            break;
         case MENU_OFFSET:
             meter_set_offset(enter ? next_offset_preset() : meter_status()->offset_db + step);
-            break;
-        case MENU_AVERAGE:
-            meter_step_average(step);
             break;
         case MENU_CLEAR:
             if (enter) {
@@ -477,7 +452,7 @@ bool meter_dialog_handle_key(BoardKey key, MeterUiAction *action)
         frequency_key(key);
         return true;
     case DIALOG_MENU:
-        menu_key(key, action);
+        menu_key(key);
         return true;
     case DIALOG_LAN:
         lan_key(key);

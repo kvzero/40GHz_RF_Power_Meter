@@ -7,9 +7,6 @@
 
 typedef enum {
     METER_UI_NONE,
-    METER_UI_DEMO_UP,
-    METER_UI_DEMO_DOWN,
-    METER_UI_ZERO_CAL,
     METER_UI_SHUTDOWN,
 } MeterUiAction;
 

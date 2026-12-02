@@ -51,10 +51,12 @@ controls after `device_remote`.
 | `*STB?` | Read the Status Byte with MSS. VXI-11 `device_readstb` reads it with RQS and acknowledges that request. |
 | `*WAI` | Wait for preceding commands. The SCPI worker executes commands in order. |
 | `SYSTem:ERRor?` | Remove and return the oldest SCPI error. An empty queue returns `+0,"No error"`. |
-| `SENSe:FREQuency <value>` | Set the panel frequency from 10 MHz through 40 GHz on a 10 MHz grid. Unitless values use Hz. Hz, kHz, MHz, GHz, MIN, MAX, and DEF are accepted. |
+| `SENSe:FREQuency <value>` | Set the panel frequency from 100 MHz through 40 GHz on a 10 MHz grid. Unitless values use Hz. Hz, kHz, MHz, GHz, MIN, MAX, and DEF are accepted. |
 | `SENSe:FREQuency? [MIN|MAX]` | Return the selected frequency or the requested range limit as an integer in Hz. |
 | `SENSe:TEMPerature?` | Return the latest valid PT1000 reading in degrees Celsius. |
 | `SERVice:SENSor:RADC?` | Wait for a new detector reading and return a signed decimal integer in microvolts. A reply of `1038` means `0.001038 V`. |
+| `FETCh:SCALar:POWer:AC? [<expected>[,<resolution>[,<source list>]]]` | Return the completed continuous scalar power measurement in the selected unit. `FETC?` is the short form. |
+| `UNIT:POWer DBM\|W`, `UNIT:POWer?` | Set or query the power unit for the single measurement window. The startup unit is dBm. |
 
 These commands address the single instrument channel. Frequency and temperature
 use the Keysight N1911A/1912A Programming Guide's command forms. The RADC integer
@@ -65,3 +67,65 @@ Commands that set a value produce no reply. A query that fails records a SCPI
 error in the instrument queue. A missing valid temperature reading records
 `-230,"Data corrupt or stale"`. A detector read that reaches its deadline
 records `-365,"Time out error"`.
+
+`FETCh?` uses the live measurement and the window's attenuation offset.
+The panel HOLD key freezes the display while continuous remote readings
+continue. A change of frequency or calibration table invalidates the previous
+detector result. The query can wait up to one second for a new conversion.
+Successful replies are ASCII numbers in NR3 format, in dBm or watts as selected
+by `UNIT:POWer`. An unavailable or out-of-range result produces no numeric
+reply and records `-230,"Data corrupt or stale"`.
+
+The optional FETCh arguments accept `DEF`, the current expected power
+(+20 dBm or 0.1 W), measurement resolution (3 or 0.01), and the single source
+`(@1)`. `FETC? DEF,DEF,(@1)` uses the defaults. These forms follow the
+N1911A/N1912A Programming Guide's scalar absolute measurement and UNIT commands.
+
+## Calibration table
+
+The meter uses a two-dimensional voltage-to-power table. For an intermediate
+frequency it blends voltages at equal power across the two neighboring
+frequency columns, then inverts the resulting piecewise linear curve. The
+readout shows `UNDER RANGE` or `OVER RANGE` for voltages outside that curve.
+The line below shows `<` or `>` and the applicable table bound in the primary
+unit. The `OVLD` indicator is reserved for a separate hardware limit. The
+built-in 266-point manufacturer table is identified by `TYP`.
+Its data is also useful for testing Flash uploads. A successful upload
+identifies its source as `FLASH`, regardless of how the source CSV was produced.
+
+The host tool accepts a CSV with `frequency_ghz`, `reference_power_dbm`, and
+`detector_voltage_v` or `detector_voltage_uv`. For a completed run list, it
+uses the filled rows marked `use_in_reference_fit=1`. Keep the host's measured
+reference powers in the file, including small differences from the original
+setpoints. The number of points and the number of frequencies can vary.
+
+```powershell
+python Software/Tools/rf_calibration.py load aaa_rf_power_table.csv --host 192.168.10.2
+python Software/Tools/rf_calibration.py load measured.csv --visa "TCPIP0::192.168.10.2::inst0::INSTR"
+python Software/Tools/rf_calibration.py export measured.csv measured.rfcal
+```
+
+The following instrument-specific commands share the prefix
+`CALCulate:CORRection:TABLe`. The uploader keeps one session open for the
+whole operation and waits for the response to each step.
+
+| Suffix | Behavior |
+| --- | --- |
+| `:BEGin <format>,<strategy>,<bytes>,<crc32>` | Erase the inactive Flash slot and start an upload. The current format and strategy are both 1. CRC is the unsigned decimal CRC-32 of the payload. |
+| `:DATA <offset>,"<hex>"` | Append up to 384 decoded bytes at the next byte offset. Offsets and chunk lengths are multiples of four. |
+| `:COMMit` | Verify the data in Flash, assign the next calibration sequence, and activate the table. |
+| `:STATus?` | Return source, sequence, format and strategy, for example `FLASH,1,1,1`. `TYP,0,1,1` identifies the built-in table. |
+
+The version 1 payload consists of two little-endian uint32 counts, a directory
+of frequency columns, and the nodes. The counts give the number of columns and
+total nodes. Each directory entry contains frequency in kHz, first node index
+and node count as uint32 values. Each node contains signed int32 power in
+milli-dBm and detector voltage in microvolts. Frequencies, and each column's
+powers and voltages, must increase strictly. The first and last columns cover
+100 MHz and 40 GHz. Adjacent columns must share a nonempty power interval.
+
+The inactive slot's valid marker is written after the table and its checksums.
+A failed or interrupted upload leaves the previous table active. After a
+reconnect, query the sequence to see whether a commit completed before retrying.
+Flash sectors 10 and 11 are reserved for calibration. Use sector erase when
+downloading firmware to retain them. A mass erase clears both slots.

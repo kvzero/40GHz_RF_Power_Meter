@@ -79,9 +79,8 @@ static struct {
     unsigned min_range;
     unsigned max_range;
     bool show_trend;
+    bool range_readout;
 } ui;
-
-static const char *const average_names[METER_AVERAGE_COUNT] = { "AUTO", "1x", "4x", "16x" };
 
 static float bound_to_meter_range(float dbm)
 {
@@ -236,7 +235,9 @@ static void add_readout(lv_obj_t *screen)
 static void draw_bar_segments(lv_event_t *event)
 {
     const MeterStatus *meter = meter_status();
-    const unsigned lit = (unsigned)(bound_to_meter_range(meter->probe_dbm) - METER_RANGE_MIN_DBM);
+    const RfPowerReading reading = meter->reading;
+    const unsigned lit = reading.status == RF_POWER_VALID || reading.status == RF_POWER_ABOVE ?
+        (unsigned)(bound_to_meter_range(reading.dbm) - METER_RANGE_MIN_DBM) : 0;
     lv_draw_ctx_t *draw = lv_event_get_draw_ctx(event);
     lv_draw_rect_dsc_t rectangle;
     lv_draw_rect_dsc_init(&rectangle);
@@ -254,12 +255,14 @@ static void draw_bar_segments(lv_event_t *event)
         lv_draw_rect(draw, &rectangle, &segment);
     }
 
-    const float peak = bound_to_meter_range(meter->max_probe_dbm) - METER_RANGE_MIN_DBM;
-    const int travel = (BAR_SEGMENTS - 1) * BAR_PITCH + BAR_SEGMENT_WIDTH - BAR_PEAK_WIDTH;
-    const lv_coord_t x = bounds.x1 + BAR_FIRST_X + (lv_coord_t)(peak * travel / BAR_SEGMENTS);
-    const lv_area_t marker = { x, bounds.y1 + 2, x + BAR_PEAK_WIDTH - 1, bounds.y1 + 18 };
-    rectangle.bg_color = lv_color_white();
-    lv_draw_rect(draw, &rectangle, &marker);
+    if (meter->stats_valid) {
+        const float peak = bound_to_meter_range(meter->max_probe_dbm) - METER_RANGE_MIN_DBM;
+        const int travel = (BAR_SEGMENTS - 1) * BAR_PITCH + BAR_SEGMENT_WIDTH - BAR_PEAK_WIDTH;
+        const lv_coord_t x = bounds.x1 + BAR_FIRST_X + (lv_coord_t)(peak * travel / BAR_SEGMENTS);
+        const lv_area_t marker = { x, bounds.y1 + 2, x + BAR_PEAK_WIDTH - 1, bounds.y1 + 18 };
+        rectangle.bg_color = lv_color_white();
+        lv_draw_rect(draw, &rectangle, &marker);
+    }
 }
 
 static void add_bar(lv_obj_t *strip)
@@ -402,21 +405,50 @@ static void render_header(const MeterStatus *meter, bool overload, BatteryStatus
     snprintf(text, sizeof(text), "%u.%02u GHz", frequency / 100, frequency % 100);
     ui_text(ui.frequency, text);
     if (meter->offset_db == 0) {
-        snprintf(text, sizeof(text), "AVG %s", average_names[meter->average]);
+        ui_text(ui.header_settings, meter->reading.typical ? "TYP" : "");
     } else {
-        snprintf(text, sizeof(text), "OFFS %+d.0  AVG %s", meter->offset_db, average_names[meter->average]);
+        snprintf(text, sizeof(text), "OFFS %+d.0%s", meter->offset_db,
+                 meter->reading.typical ? "  TYP" : "");
+        ui_text(ui.header_settings, text);
     }
-    ui_text(ui.header_settings, text);
 }
 
 static void render_readout(const MeterStatus *meter, bool overload)
 {
     char text[32];
     char alternate[24];
-    const float dbm = meter->probe_dbm + meter->offset_db;
+    const RfPowerReading reading = meter->reading;
+    const float dbm = reading.dbm + meter->offset_db;
+    const bool below = reading.status == RF_POWER_BELOW;
+    const bool above = reading.status == RF_POWER_ABOVE;
+    const bool range = below || above;
+    if (ui.range_readout != range) {
+        ui.range_readout = range;
+        lv_obj_set_style_text_font(ui.primary,
+            range ? &lv_font_montserrat_36 : &lv_font_montserrat_48, 0);
+        ui_show(ui.unit, !range);
+    }
     const uint32_t color = overload ? OVERLOAD_FG : UI_TEXT;
     ui_foreground(ui.primary, color);
     ui_foreground(ui.unit, overload ? OVERLOAD_FG : UI_AMBER);
+    if (reading.status == RF_POWER_UNAVAILABLE || overload) {
+        ui_text(ui.primary, "--");
+        ui_text(ui.unit, meter->unit == METER_UNIT_DBM ? "dBm" : "W");
+        ui_text(ui.secondary, "");
+        return;
+    }
+    if (range) {
+        const char *bound = below ? "< " : "> ";
+        ui_text(ui.primary, below ? "UNDER RANGE" : "OVER RANGE");
+        if (meter->unit == METER_UNIT_DBM) {
+            snprintf(text, sizeof(text), "%s%+.2f dBm", bound, (double)dbm);
+        } else {
+            format_linear(alternate, sizeof(alternate), dbm, &ui.primary_range, true);
+            snprintf(text, sizeof(text), "%s%s", bound, alternate);
+        }
+        ui_text(ui.secondary, text);
+        return;
+    }
     if (meter->unit == METER_UNIT_DBM) {
         snprintf(text, sizeof(text), "%+.2f", (double)dbm);
         ui_text(ui.primary, text);
@@ -437,16 +469,20 @@ static void render_tiles(const MeterStatus *meter, AcquisitionTemperature temper
     char text[24];
     const float minimum = meter->min_probe_dbm + meter->offset_db;
     const float maximum = meter->max_probe_dbm + meter->offset_db;
-    if (meter->unit == METER_UNIT_DBM) {
+    if (!meter->stats_valid) {
+        ui_text(ui.minimum, "--");
+        ui_text(ui.maximum, "--");
+    } else if (meter->unit == METER_UNIT_DBM) {
         snprintf(text, sizeof(text), "%+.2f dBm", (double)minimum);
         ui_text(ui.minimum, text);
         snprintf(text, sizeof(text), "%+.2f dBm", (double)maximum);
+        ui_text(ui.maximum, text);
     } else {
         format_linear(text, sizeof(text), minimum, &ui.min_range, true);
         ui_text(ui.minimum, text);
         format_linear(text, sizeof(text), maximum, &ui.max_range, true);
+        ui_text(ui.maximum, text);
     }
-    ui_text(ui.maximum, text);
     if (temperature.valid) {
         snprintf(text, sizeof(text), "%.1f \xC2\xB0" "C", temperature.millicelsius / 1000.0);
         ui_text(ui.temperature, text);
@@ -479,7 +515,7 @@ static void render_trend(const MeterStatus *meter, bool overload)
 void meter_ui_render(AcquisitionTemperature temperature, BatteryStatus battery)
 {
     const MeterStatus *meter = meter_status();
-    const bool overload = meter->probe_dbm > METER_RANGE_MAX_DBM;
+    const bool overload = meter->reading.status == RF_POWER_OVERLOAD;
     render_header(meter, overload, battery);
     render_readout(meter, overload);
     render_tiles(meter, temperature);
@@ -516,10 +552,6 @@ MeterUiAction meter_ui_handle_key(BoardKey key)
         meter_clear_stats();
         meter_ui_show_message("MIN / MAX RESET", TOAST_MS);
         break;
-    case BOARD_KEY_UP:
-        return METER_UI_DEMO_UP;
-    case BOARD_KEY_DOWN:
-        return METER_UI_DEMO_DOWN;
     default:
         break;
     }

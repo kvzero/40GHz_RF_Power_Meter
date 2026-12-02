@@ -173,17 +173,22 @@ static size_t write_reply(scpi_t *context, const char *data, size_t length)
     return length;
 }
 
-static bool session_matches(const ScpiRequest *request)
+ScpiSession scpi_request_session(void)
+{
+    return (ScpiSession){current_request.endpoint, current_request.session};
+}
+
+bool scpi_session_is_open(ScpiSession session)
 {
     taskENTER_CRITICAL();
-    const bool matches = request->endpoint->session == request->session;
+    const bool open = session.endpoint != NULL && session.endpoint->session == session.generation;
     taskEXIT_CRITICAL();
-    return matches;
+    return open;
 }
 
 bool scpi_request_cancelled(void)
 {
-    return !session_matches(&current_request);
+    return !scpi_session_is_open(scpi_request_session());
 }
 
 static scpi_result_t status_control(scpi_t *context, scpi_ctrl_name_t control,

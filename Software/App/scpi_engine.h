@@ -22,6 +22,15 @@ typedef struct {
     ScpiReply reply;
 } ScpiEndpoint;
 
+/** The identity of one transport session, including reuse of the endpoint. */
+typedef struct {
+    const ScpiEndpoint *endpoint;
+    uint32_t generation;
+} ScpiSession;
+
+ScpiSession scpi_request_session(void);
+bool scpi_session_is_open(ScpiSession session);
+
 void scpi_engine_create(void);
 
 /**
