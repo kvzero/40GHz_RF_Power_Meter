@@ -11,6 +11,9 @@ enum {
     RF_TABLE_MAX_KHZ = 40000000,
 };
 
+#define RF_TABLE_MIN_HZ (RF_TABLE_MIN_KHZ * 1000.0)
+#define RF_TABLE_MAX_HZ (RF_TABLE_MAX_KHZ * 1000.0)
+
 typedef enum {
     RF_POWER_UNAVAILABLE,
     RF_POWER_VALID,
@@ -33,6 +36,7 @@ typedef struct {
 
 /** Validate a little-endian payload and provide a view into its original storage. */
 bool rf_table_open(RfTable *table, const uint8_t *payload, uint32_t length);
-RfPowerReading rf_table_lookup(const RfTable *table, uint32_t frequency_khz, int32_t voltage_uv);
+/** Look up a measurement frequency in Hz against the table's kHz columns. */
+RfPowerReading rf_table_lookup(const RfTable *table, double frequency_hz, int32_t voltage_uv);
 
 #endif

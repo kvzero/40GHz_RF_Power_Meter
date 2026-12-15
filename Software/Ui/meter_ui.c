@@ -401,8 +401,12 @@ static void render_header(const MeterStatus *meter, bool overload, BatteryStatus
     render_battery(battery, foreground);
     ui_text(ui.badge, overload ? "OVLD" : meter->hold ? "HOLD" : "RUN");
 
-    const unsigned frequency = meter->frequency_10mhz;
-    snprintf(text, sizeof(text), "%u.%02u GHz", frequency / 100, frequency % 100);
+    const unsigned frequency_mhz = (unsigned)(meter->frequency_hz / 1.0e6 + 0.5);
+    if (frequency_mhz % 10 == 0) {
+        snprintf(text, sizeof(text), "%u.%02u GHz", frequency_mhz / 1000, frequency_mhz / 10 % 100);
+    } else {
+        snprintf(text, sizeof(text), "%u.%03u GHz", frequency_mhz / 1000, frequency_mhz % 1000);
+    }
     ui_text(ui.frequency, text);
     if (meter->offset_db == 0) {
         ui_text(ui.header_settings, meter->reading.typical ? "TYP" : "");

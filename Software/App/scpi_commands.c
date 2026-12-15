@@ -13,10 +13,21 @@
 #include <stdio.h>
 
 enum {
-    FREQUENCY_STEP_HZ = METER_FREQ_STEP_KHZ * 1000,
     DETECTOR_TIMEOUT_MS = 1000,
     DETECTOR_POLL_TICKS = 5,
     FETCH_DISPLAY_RESOLUTION = 3,
+};
+
+enum {
+    FREQUENCY_MINIMUM,
+    FREQUENCY_MAXIMUM,
+    FREQUENCY_DEFAULT,
+};
+
+static const double frequency_presets_hz[] = {
+    [FREQUENCY_MINIMUM] = RF_TABLE_MIN_HZ,
+    [FREQUENCY_MAXIMUM] = RF_TABLE_MAX_HZ,
+    [FREQUENCY_DEFAULT] = METER_FREQ_DEFAULT_HZ,
 };
 
 static ScpiSession calibration_owner;
@@ -32,15 +43,15 @@ const scpi_unit_def_t scpi_meter_units[] = {
 };
 
 static const scpi_choice_def_t frequency_limits[] = {
-    {"MINimum", METER_FREQ_MIN_10MHZ},
-    {"MAXimum", METER_FREQ_MAX_10MHZ},
+    {"MINimum", FREQUENCY_MINIMUM},
+    {"MAXimum", FREQUENCY_MAXIMUM},
     SCPI_CHOICE_LIST_END,
 };
 
 static const scpi_choice_def_t frequency_special_values[] = {
-    {"MINimum", METER_FREQ_MIN_10MHZ},
-    {"MAXimum", METER_FREQ_MAX_10MHZ},
-    {"DEFault", METER_FREQ_DEFAULT_10MHZ},
+    {"MINimum", FREQUENCY_MINIMUM},
+    {"MAXimum", FREQUENCY_MAXIMUM},
+    {"DEFault", FREQUENCY_DEFAULT},
     SCPI_CHOICE_LIST_END,
 };
 
@@ -145,25 +156,19 @@ static scpi_result_t set_frequency(scpi_t *context)
         return SCPI_RES_ERR;
     }
 
-    uint16_t frequency;
+    double frequency_hz;
     if (number.special) {
-        frequency = (uint16_t)number.content.tag;
+        frequency_hz = frequency_presets_hz[number.content.tag];
     } else {
         if (number.unit != SCPI_UNIT_NONE && number.unit != SCPI_UNIT_HERTZ) {
             return command_error(context, SCPI_ERROR_INVALID_SUFFIX);
         }
-        const double hertz = number.content.value;
-        const double steps = hertz / FREQUENCY_STEP_HZ;
-        if (!(steps >= METER_FREQ_MIN_10MHZ && steps <= METER_FREQ_MAX_10MHZ)) {
-            return command_error(context, SCPI_ERROR_DATA_OUT_OF_RANGE);
-        }
-        frequency = (uint16_t)(steps + 0.5);
-        /* Permit the binary rounding from an SI suffix, but require the panel's frequency grid. */
-        if (fabs(hertz - (double)frequency * FREQUENCY_STEP_HZ) > 4.0 * DBL_EPSILON * hertz) {
+        frequency_hz = number.content.value;
+        if (!(frequency_hz >= RF_TABLE_MIN_HZ && frequency_hz <= RF_TABLE_MAX_HZ)) {
             return command_error(context, SCPI_ERROR_DATA_OUT_OF_RANGE);
         }
     }
-    return meter_task_set_frequency(frequency) ? SCPI_RES_OK :
+    return meter_task_set_frequency(frequency_hz) ? SCPI_RES_OK :
            command_error(context, SCPI_ERROR_EXECUTION_ERROR);
 }
 
@@ -174,21 +179,24 @@ static scpi_result_t read_frequency(scpi_t *context)
     }
 
     int32_t limit;
-    uint16_t frequency;
+    double frequency_hz;
     if (SCPI_ParamChoice(context, frequency_limits, &limit, FALSE)) {
-        frequency = (uint16_t)limit;
+        frequency_hz = frequency_presets_hz[limit];
     } else {
         if (SCPI_ParamErrorOccurred(context)) {
             return SCPI_RES_ERR;
         }
-        if (!meter_task_get_frequency(&frequency)) {
+        if (!meter_task_get_frequency(&frequency_hz)) {
             return command_error(context, SCPI_ERROR_EXECUTION_ERROR);
         }
     }
     if (!no_more_parameters(context)) {
         return SCPI_RES_ERR;
     }
-    SCPI_ResultUInt64(context, (uint64_t)frequency * FREQUENCY_STEP_HZ);
+    /* Preserve the configured double across an ASCII round trip. */
+    char text[32];
+    const int length = snprintf(text, sizeof(text), "%.17g", frequency_hz);
+    SCPI_ResultCharacters(context, text, (size_t)length);
     return SCPI_RES_OK;
 }
 

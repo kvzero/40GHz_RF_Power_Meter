@@ -26,13 +26,13 @@ typedef enum {
 typedef struct {
     MeterRequestType type;
     union {
-        uint16_t frequency;
+        double frequency_hz;
         MeterUnit unit;
     } value;
 } MeterRequest;
 
 typedef union {
-    uint16_t frequency;
+    double frequency_hz;
     MeterUnit unit;
     MeterPowerSample power;
 } MeterReply;
@@ -63,21 +63,21 @@ static bool request_meter(MeterRequest request, MeterReply *reply)
            osMessageQueueGet(meter_replies, reply, NULL, osWaitForever) == osOK;
 }
 
-bool meter_task_get_frequency(uint16_t *frequency_10mhz)
+bool meter_task_get_frequency(double *frequency_hz)
 {
     MeterReply reply;
     if (!request_meter((MeterRequest){ .type = GET_FREQUENCY }, &reply)) {
         return false;
     }
-    *frequency_10mhz = reply.frequency;
+    *frequency_hz = reply.frequency_hz;
     return true;
 }
 
-bool meter_task_set_frequency(uint16_t frequency_10mhz)
+bool meter_task_set_frequency(double frequency_hz)
 {
     MeterReply reply;
-    return request_meter((MeterRequest){ .type = SET_FREQUENCY, .value.frequency = frequency_10mhz },
-                         &reply) && reply.frequency == frequency_10mhz;
+    return request_meter((MeterRequest){ .type = SET_FREQUENCY, .value.frequency_hz = frequency_hz },
+                         &reply) && reply.frequency_hz == frequency_hz;
 }
 
 bool meter_task_get_unit(MeterUnit *unit)
@@ -123,11 +123,10 @@ static void update_calibration_generation(void)
     }
 }
 
-static RfPowerReading detector_power(AcquisitionDetector sample, uint16_t frequency)
+static RfPowerReading detector_power(AcquisitionDetector sample, double frequency_hz)
 {
-    const uint32_t frequency_khz = (uint32_t)frequency * METER_FREQ_STEP_KHZ;
     return sample.valid ?
-        rf_calibration_read(frequency_khz, adc_detector_microvolts(sample.code)) :
+        rf_calibration_read(frequency_hz, adc_detector_microvolts(sample.code)) :
         (RfPowerReading){ .status = RF_POWER_UNAVAILABLE };
 }
 
@@ -141,7 +140,7 @@ static MeterPowerSample fetch_power(void)
     }
     return (MeterPowerSample){
         .reading = live_power.awaiting_sample ? (RfPowerReading){ .status = RF_POWER_UNAVAILABLE } :
-                                               detector_power(sample, status->frequency_10mhz),
+                                               detector_power(sample, status->frequency_hz),
         .unit = status->unit,
         .offset_db = status->offset_db,
         .awaiting_sample = live_power.awaiting_sample,
@@ -159,14 +158,14 @@ static void handle_meter_request(void)
     const MeterStatus *status = meter_status();
     switch (request.type) {
     case SET_FREQUENCY:
-        if (request.value.frequency != status->frequency_10mhz &&
-            meter_set_frequency(request.value.frequency)) {
+        if (request.value.frequency_hz != status->frequency_hz &&
+            meter_set_frequency(request.value.frequency_hz)) {
             invalidate_live_power();
         }
-        reply.frequency = status->frequency_10mhz;
+        reply.frequency_hz = status->frequency_hz;
         break;
     case GET_FREQUENCY:
-        reply.frequency = status->frequency_10mhz;
+        reply.frequency_hz = status->frequency_hz;
         break;
     case SET_UNIT:
         meter_set_unit(request.value.unit);
@@ -201,7 +200,7 @@ static void run_meter(void *argument)
         const uint32_t now_ms = HAL_GetTick();
         const uint16_t pressed = board_keys_pressed(now_ms);
         const BatteryStatus battery = battery_poll(now_ms);
-        const uint16_t previous_frequency = meter_status()->frequency_10mhz;
+        const double previous_frequency_hz = meter_status()->frequency_hz;
         const MeterUnit previous_unit = meter_status()->unit;
         for (BoardKey key = BOARD_KEY_UP; key < BOARD_KEY_COUNT; ++key) {
             if ((pressed & (1U << key)) == 0) {
@@ -219,16 +218,16 @@ static void run_meter(void *argument)
             }
         }
 
-        if (meter_status()->frequency_10mhz != previous_frequency) {
+        if (meter_status()->frequency_hz != previous_frequency_hz) {
             invalidate_live_power();
         }
         handle_meter_request();
-        const bool frequency_changed = meter_status()->frequency_10mhz != previous_frequency;
+        const bool frequency_changed = meter_status()->frequency_hz != previous_frequency_hz;
         const bool sample_due = now_ms - last_sample_ms >= SAMPLE_PERIOD_MS;
         if (sample_due || frequency_changed) {
             last_sample_ms = now_ms;
             update_calibration_generation();
-            meter_accept_sample(detector_power(acquisition_detector(), meter_status()->frequency_10mhz));
+            meter_accept_sample(detector_power(acquisition_detector(), meter_status()->frequency_hz));
         }
         if (pressed != 0 || sample_due || frequency_changed || meter_status()->unit != previous_unit) {
             meter_ui_render(acquisition_temperature(), battery);

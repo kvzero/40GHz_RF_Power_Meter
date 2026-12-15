@@ -101,11 +101,11 @@ void rf_calibration_init(void)
     }
 }
 
-RfPowerReading rf_calibration_read(uint32_t frequency_khz, int32_t voltage_uv)
+RfPowerReading rf_calibration_read(double frequency_hz, int32_t voltage_uv)
 {
     /* A lookup can hold the old Flash view until it finishes. */
     osMutexAcquire(active_mutex, osWaitForever);
-    RfPowerReading reading = rf_table_lookup(&active.table, frequency_khz, voltage_uv);
+    RfPowerReading reading = rf_table_lookup(&active.table, frequency_hz, voltage_uv);
     reading.typical = active.sequence == 0;
     osMutexRelease(active_mutex);
     return reading;

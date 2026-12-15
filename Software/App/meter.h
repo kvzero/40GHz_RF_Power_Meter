@@ -5,11 +5,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define METER_FREQ_DEFAULT_HZ 10000000000.0
+
 enum {
-    METER_FREQ_STEP_KHZ = 10000,
-    METER_FREQ_MIN_10MHZ = RF_TABLE_MIN_KHZ / METER_FREQ_STEP_KHZ,
-    METER_FREQ_MAX_10MHZ = RF_TABLE_MAX_KHZ / METER_FREQ_STEP_KHZ,
-    METER_FREQ_DEFAULT_10MHZ = 1000,
     METER_TREND_CAPACITY = 104,
     METER_RANGE_MIN_DBM = -35,
     METER_RANGE_MAX_DBM = 0,
@@ -22,7 +20,7 @@ typedef struct {
     float min_probe_dbm;
     float max_probe_dbm;
     int8_t offset_db;
-    uint16_t frequency_10mhz;
+    double frequency_hz;
     MeterUnit unit;
     bool hold;
     bool stats_valid;
@@ -43,6 +41,6 @@ void meter_clear_stats(void);
 void meter_set_unit(MeterUnit unit);
 void meter_toggle_unit(void);
 void meter_set_offset(int offset_db);
-bool meter_set_frequency(uint16_t frequency_10mhz);
+bool meter_set_frequency(double frequency_hz);
 
 #endif

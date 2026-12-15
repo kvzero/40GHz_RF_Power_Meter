@@ -7,7 +7,7 @@ static unsigned history_next;
 void meter_init(void)
 {
     status = (MeterStatus){
-        .frequency_10mhz = METER_FREQ_DEFAULT_10MHZ,
+        .frequency_hz = METER_FREQ_DEFAULT_HZ,
         .unit = METER_UNIT_DBM,
     };
     history_next = 0;
@@ -84,11 +84,11 @@ void meter_set_offset(int offset_db)
     status.offset_db = (int8_t)offset_db;
 }
 
-bool meter_set_frequency(uint16_t frequency_10mhz)
+bool meter_set_frequency(double frequency_hz)
 {
-    if (frequency_10mhz < METER_FREQ_MIN_10MHZ || frequency_10mhz > METER_FREQ_MAX_10MHZ) {
+    if (!(frequency_hz >= RF_TABLE_MIN_HZ && frequency_hz <= RF_TABLE_MAX_HZ)) {
         return false;
     }
-    status.frequency_10mhz = frequency_10mhz;
+    status.frequency_hz = frequency_hz;
     return true;
 }

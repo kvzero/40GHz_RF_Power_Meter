@@ -14,12 +14,12 @@ void meter_task_create(void);
 
 /**
  * These blocking control APIs share a reply queue and require a single caller
- * (the SCPI worker). Frequencies are in 10 MHz steps.
+ * (the SCPI worker). Frequencies are in Hz.
  */
-bool meter_task_get_frequency(uint16_t *frequency_10mhz);
+bool meter_task_get_frequency(double *frequency_hz);
 
 /** Set the frequency through the meter task, which also handles panel edits. */
-bool meter_task_set_frequency(uint16_t frequency_10mhz);
+bool meter_task_set_frequency(double frequency_hz);
 bool meter_task_get_unit(MeterUnit *unit);
 bool meter_task_set_unit(MeterUnit unit);
 

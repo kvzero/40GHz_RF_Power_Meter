@@ -15,7 +15,7 @@ typedef enum {
 
 /** Initialize the active Flash view before starting the meter and SCPI tasks. */
 void rf_calibration_init(void);
-RfPowerReading rf_calibration_read(uint32_t frequency_khz, int32_t voltage_uv);
+RfPowerReading rf_calibration_read(double frequency_hz, int32_t voltage_uv);
 /** Zero identifies the built-in TYP table. */
 uint32_t rf_calibration_sequence(void);
 

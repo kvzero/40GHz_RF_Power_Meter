@@ -51,8 +51,8 @@ controls after `device_remote`.
 | `*STB?` | Read the Status Byte with MSS. VXI-11 `device_readstb` reads it with RQS and acknowledges that request. |
 | `*WAI` | Wait for preceding commands. The SCPI worker executes commands in order. |
 | `SYSTem:ERRor?` | Remove and return the oldest SCPI error. An empty queue returns `+0,"No error"`. |
-| `SENSe:FREQuency <value>` | Set the panel frequency from 100 MHz through 40 GHz on a 10 MHz grid. Unitless values use Hz. Hz, kHz, MHz, GHz, MIN, MAX, and DEF are accepted. |
-| `SENSe:FREQuency? [MIN|MAX]` | Return the selected frequency or the requested range limit as an integer in Hz. |
+| `SENSe:FREQuency <value>` | Set the measurement frequency from 100 MHz through 40 GHz. Unitless values use Hz. Hz, kHz, MHz, GHz, MIN, MAX, and DEF are accepted. |
+| `SENSe:FREQuency? [MIN|MAX]` | Return the selected frequency or the requested range limit in Hz. |
 | `SENSe:TEMPerature?` | Return the latest valid PT1000 reading in degrees Celsius. |
 | `SERVice:SENSor:RADC?` | Wait for a new detector reading and return a signed decimal integer in microvolts. A reply of `1038` means `0.001038 V`. |
 | `FETCh:SCALar:POWer:AC? [<expected>[,<resolution>[,<source list>]]]` | Return the completed continuous scalar power measurement in the selected unit. `FETC?` is the short form. |
@@ -62,6 +62,10 @@ These commands address the single instrument channel. Frequency and temperature
 use the Keysight N1911A/1912A Programming Guide's command forms. The RADC integer
 scale is specific to this instrument. Each RADC query waits past the next detector
 conversion boundary before taking a reading. The deadline is one second.
+
+The measurement uses the configured frequency directly. The panel displays
+frequency to the nearest MHz and edits it in 1 MHz steps. Confirming an unchanged
+panel draft preserves the current SCPI setting, including any sub-MHz portion.
 
 Commands that set a value produce no reply. A query that fails records a SCPI
 error in the instrument queue. A missing valid temperature reading records

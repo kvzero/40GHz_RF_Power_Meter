@@ -129,29 +129,30 @@ static RfPowerReading reading(RfPowerStatus status, double power_mdbm)
     return (RfPowerReading){ status, (float)(power_mdbm / 1000.0), false };
 }
 
-RfPowerReading rf_table_lookup(const RfTable *table, uint32_t frequency_khz, int32_t voltage_uv)
+RfPowerReading rf_table_lookup(const RfTable *table, double frequency_hz, int32_t voltage_uv)
 {
-    if (frequency_khz < RF_TABLE_MIN_KHZ || frequency_khz > RF_TABLE_MAX_KHZ) {
+    if (!(frequency_hz >= RF_TABLE_MIN_HZ && frequency_hz <= RF_TABLE_MAX_HZ)) {
         return (RfPowerReading){ .status = RF_POWER_UNAVAILABLE };
     }
     uint32_t first = 0;
     uint32_t end = table->column_count - 1;
     while (first < end) {
         const uint32_t middle = first + (end - first) / 2;
-        if (frequency_at(table, middle) < frequency_khz) {
+        if (frequency_at(table, middle) * 1000.0 < frequency_hz) {
             first = middle + 1;
         } else {
             end = middle;
         }
     }
 
-    const uint32_t high_frequency = frequency_at(table, first);
-    const bool exact = frequency_khz == high_frequency;
+    const double high_frequency_hz = frequency_at(table, first) * 1000.0;
+    const bool exact = frequency_hz == high_frequency_hz;
     const Column right = column_at(table, first);
     const Column left = exact ? right : column_at(table, first - 1);
-    const uint32_t low_frequency = exact ? high_frequency : frequency_at(table, first - 1);
-    const double weight = exact ? 0.0 : (double)(frequency_khz - low_frequency) /
-                                         (high_frequency - low_frequency);
+    const double low_frequency_hz = exact ? high_frequency_hz :
+                                            frequency_at(table, first - 1) * 1000.0;
+    const double weight = exact ? 0.0 : (frequency_hz - low_frequency_hz) /
+                                         (high_frequency_hz - low_frequency_hz);
 
     const int32_t left_minimum = node_at(left, 0).power;
     const int32_t right_minimum = node_at(right, 0).power;
