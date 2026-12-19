@@ -12,11 +12,13 @@ enum {
     SCPI_REQUEST_DEPTH = 4,
     SCPI_ERROR_DEPTH = 30,
     SCPI_STACK_BYTES = 3072,
+    SCPI_RECONNECT_REPLY_TIMEOUT_MS = 2000,
 };
 
 typedef struct {
     ScpiEndpoint *endpoint;
     uint32_t session;
+    uint32_t program;
     uint16_t length;
     int16_t transport_error;
     char message[SCPI_PROGRAM_CAPACITY + 1];
@@ -114,6 +116,7 @@ static bool enqueue(ScpiEndpoint *endpoint, const char *message, uint16_t length
     reserved_slots |= 1U << slot;
     ScpiRequest *request = &request_slots[slot];
     request->session = endpoint->session;
+    request->program = ++endpoint->submitted_program;
     taskEXIT_CRITICAL();
     request->endpoint = endpoint;
     request->length = length;
@@ -191,6 +194,24 @@ bool scpi_request_cancelled(void)
     return !scpi_session_is_open(scpi_request_session());
 }
 
+ScpiReplyFence scpi_request_reply_fence(void)
+{
+    return (ScpiReplyFence){ scpi_request_session(), current_request.program };
+}
+
+bool scpi_reply_waiting(ScpiReplyFence fence)
+{
+    const ScpiEndpoint *endpoint = fence.session.endpoint;
+    const uint32_t now = HAL_GetTick();
+    taskENTER_CRITICAL();
+    const bool waiting = endpoint != NULL && endpoint->session == fence.session.generation &&
+        ((int32_t)(endpoint->completed_program - fence.program) < 0 ||
+         (endpoint->completed_program == fence.program && endpoint->output_pending &&
+          now - endpoint->reply_started_ms < SCPI_RECONNECT_REPLY_TIMEOUT_MS));
+    taskEXIT_CRITICAL();
+    return waiting;
+}
+
 static scpi_result_t status_control(scpi_t *context, scpi_ctrl_name_t control,
                                     scpi_reg_val_t value)
 {
@@ -209,9 +230,12 @@ static scpi_bool_t parser_cancelled(scpi_t *context)
 static void finish_request(const ScpiRequest *request)
 {
     ScpiEndpoint *endpoint = request->endpoint;
+    const uint32_t now = HAL_GetTick();
     taskENTER_CRITICAL();
     /* Check the session again after execution so a reconnect cannot inherit the old reply. */
     if (endpoint->session == request->session) {
+        endpoint->completed_program = request->program;
+        endpoint->reply_started_ms = now;
         endpoint->reply.length = output.length;
         memcpy(endpoint->reply.data, output.data, output.length);
         endpoint->reply_ready = true;

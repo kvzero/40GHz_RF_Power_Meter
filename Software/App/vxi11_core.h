@@ -2,6 +2,7 @@
 #define VXI11_CORE_H
 
 #include "onc_rpc.h"
+#include "scpi_engine.h"
 
 enum {
     VXI_CORE_PROGRAM = 0x0607AF,
@@ -25,6 +26,7 @@ void vxi11_core_begin(unsigned connection, uint32_t now);
 bool vxi11_core_dispatch(unsigned connection, const RpcCall *call, XdrWriter *reply,
                          uint32_t now);
 void vxi11_core_closed(unsigned connection);
+bool vxi11_core_has_session(unsigned connection, ScpiSession session);
 uint32_t vxi11_core_abort(uint32_t link);
 bool vxi11_core_service_request(unsigned connection, VxiServiceRequest *request);
 void vxi11_core_service_sent(const VxiServiceRequest *request);

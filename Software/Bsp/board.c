@@ -28,6 +28,7 @@ static const KeyPin key_pins[BOARD_KEY_COUNT] = {
 };
 
 static KeyState keys[BOARD_KEY_COUNT];
+static BoardEnterPress enter_press;
 
 static bool key_is_pressed(BoardKey key)
 {
@@ -40,11 +41,12 @@ void board_keys_init(uint32_t now_ms)
         bool pressed = key_is_pressed(key);
         keys[key] = (KeyState){ now_ms, pressed, pressed };
     }
+    enter_press.phase = keys[BOARD_KEY_ENTER].stable ? BOARD_ENTER_LONG_SENT : BOARD_ENTER_UP;
 }
 
-uint16_t board_keys_pressed(uint32_t now_ms)
+BoardKeyEvents board_keys_poll(uint32_t now_ms)
 {
-    uint16_t pressed = 0;
+    BoardKeyEvents events = {0};
     for (BoardKey key = BOARD_KEY_UP; key < BOARD_KEY_COUNT; ++key) {
         KeyState *state = &keys[key];
         bool sampled = key_is_pressed(key);
@@ -52,14 +54,24 @@ uint16_t board_keys_pressed(uint32_t now_ms)
             state->sampled = sampled;
             state->changed_ms = now_ms;
         }
-        if (sampled != state->stable && now_ms - state->changed_ms >= KEY_DEBOUNCE_MS) {
+        const bool edge = sampled != state->stable && now_ms - state->changed_ms >= KEY_DEBOUNCE_MS;
+        if (edge) {
             state->stable = sampled;
-            if (sampled) {
-                pressed |= (uint16_t)(1U << key);
+        }
+        if (key == BOARD_KEY_ENTER) {
+            if (sampled == state->stable) {
+                const BoardEnterEvent enter = board_enter_update(
+                    &enter_press, sampled, edge ? state->changed_ms : now_ms);
+                if (enter == BOARD_ENTER_SHORT) {
+                    events.pressed |= (uint16_t)(1U << key);
+                }
+                events.enter_long = enter == BOARD_ENTER_LONG;
             }
+        } else if (edge && sampled) {
+            events.pressed |= (uint16_t)(1U << key);
         }
     }
-    return pressed;
+    return events;
 }
 
 void board_power_off(void)

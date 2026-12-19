@@ -102,6 +102,17 @@ void vxi11_core_closed(unsigned connection)
     vxi11_core_begin(connection, 0);
 }
 
+bool vxi11_core_has_session(unsigned connection, ScpiSession session)
+{
+    for (unsigned i = 0; i < VXI_LINKS; ++i) {
+        if (links[i].id != 0 && links[i].connection == connection &&
+            session.endpoint == &links[i].endpoint) {
+            return scpi_session_is_open(session);
+        }
+    }
+    return false;
+}
+
 uint32_t vxi11_core_abort(uint32_t id)
 {
     Link *link = find_link(id);

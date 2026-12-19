@@ -51,7 +51,7 @@ static void write_spi_byte(uint8_t byte)
     write_spi(&byte, 1);
 }
 
-static void make_board_mac(uint8_t mac[6])
+void w5500_port_mac(uint8_t mac[6])
 {
     const uint32_t uid[] = { HAL_GetUIDw0(), HAL_GetUIDw1(), HAL_GetUIDw2() };
     uint64_t hash = UINT64_C(14695981039346656037);
@@ -85,7 +85,7 @@ bool w5500_port_start(const wiz_NetInfo *network)
 
     /* Hardware reset provides the default 2 KiB TX and RX buffers per socket. */
     wiz_NetInfo settings = *network;
-    make_board_mac(settings.mac);
+    w5500_port_mac(settings.mac);
     wizchip_setnetinfo(&settings);
 
     wiz_NetInfo readback;

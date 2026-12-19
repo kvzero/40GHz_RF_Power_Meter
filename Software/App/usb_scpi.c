@@ -1,7 +1,10 @@
 #include "usb_scpi.h"
+#include "FreeRTOS.h"
 #include "cmsis_os2.h"
+#include "device/usbd_pvt.h"
 #include "main.h"
 #include "scpi_engine.h"
+#include "task.h"
 #include "tusb.h"
 #include "usb_fs.h"
 #include <string.h>
@@ -13,8 +16,13 @@ enum {
     USB_POLL_TICKS = 1,
 };
 
-static volatile UsbScpiMode selected_mode = USB_SCPI_CDC;
-static UsbScpiMode descriptor_mode = USB_SCPI_CDC;
+typedef struct {
+    UsbScpiMode mode;
+    ScpiReplyFence after;
+} UsbSelection;
+
+static UsbSelection selected = { .mode = USB_SCPI_TMC };
+static UsbScpiMode descriptor_mode = USB_SCPI_TMC;
 static ScpiEndpoint endpoint;
 static struct {
     char input[SCPI_PROGRAM_CAPACITY];
@@ -37,12 +45,19 @@ static struct {
 
 UsbScpiMode usb_scpi_mode(void)
 {
-    return selected_mode;
+    taskENTER_CRITICAL();
+    const UsbScpiMode mode = selected.mode;
+    taskEXIT_CRITICAL();
+    return mode;
 }
 
-void usb_scpi_set_mode(UsbScpiMode mode)
+void usb_scpi_set_mode(UsbScpiMode mode, ScpiReplyFence after)
 {
-    selected_mode = mode;
+    taskENTER_CRITICAL();
+    if (selected.mode != mode) {
+        selected = (UsbSelection){ mode, after };
+    }
+    taskEXIT_CRITICAL();
 }
 
 UsbScpiMode usb_scpi_descriptor_mode(void)
@@ -100,12 +115,16 @@ static void receive_reply(void)
 static void poll_cdc(void)
 {
     if (exchange.reply.length != 0) {
-        const uint16_t remaining = exchange.reply.length - exchange.reply_offset;
-        const uint32_t written = tud_cdc_write(exchange.reply.data + exchange.reply_offset,
-                                               remaining);
-        exchange.reply_offset += (uint16_t)written;
-        tud_cdc_write_flush();
-        if (exchange.reply_offset != exchange.reply.length) {
+        if (exchange.reply_offset < exchange.reply.length) {
+            const uint16_t remaining = exchange.reply.length - exchange.reply_offset;
+            const uint32_t written = tud_cdc_write(exchange.reply.data + exchange.reply_offset,
+                                                   remaining);
+            exchange.reply_offset += (uint16_t)written;
+            tud_cdc_write_flush();
+        }
+        if (exchange.reply_offset != exchange.reply.length ||
+            tud_cdc_write_available() != CFG_TUD_CDC_TX_BUFSIZE ||
+            usbd_edpt_busy(USB_PORT, USB_SCPI_BULK_IN_ENDPOINT)) {
             return;
         }
         exchange.reply.length = 0;
@@ -290,14 +309,16 @@ static void run_usb(void *argument)
     (void)argument;
     usb_fs_init();
     for (;;) {
-        const UsbScpiMode requested = selected_mode;
-        if (descriptor_mode != requested) {
+        taskENTER_CRITICAL();
+        const UsbSelection requested = selected;
+        taskEXIT_CRITICAL();
+        if (descriptor_mode != requested.mode && !scpi_reply_waiting(requested.after)) {
             if (tud_inited()) {
                 detach_usb();
                 /* The host needs to see a disconnect before descriptors and PID change. */
                 osDelay(USB_RECONNECT_DELAY_MS);
             }
-            descriptor_mode = selected_mode;
+            descriptor_mode = requested.mode;
         }
 
         if (usb_fs_vbus_present()) {

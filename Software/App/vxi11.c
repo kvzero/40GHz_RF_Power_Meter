@@ -440,6 +440,20 @@ void vxi11_poll(uint8_t callback_socket)
     poll_interrupt();
 }
 
+bool vxi11_reply_sending(ScpiSession session)
+{
+    if (session.endpoint != NULL) {
+        for (unsigned i = 0; i < sizeof(servers) / sizeof(servers[0]); ++i) {
+            const TcpRpcServer *server = &servers[i];
+            if (server->program == VXI_CORE_PROGRAM && server->reply_length != 0 &&
+                vxi11_core_has_session(server->connection, session)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 void vxi11_stop(void)
 {
     if (!running) {

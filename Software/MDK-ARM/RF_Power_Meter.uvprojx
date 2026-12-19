@@ -1656,6 +1656,11 @@
               <FilePath>../App/ethernet.c</FilePath>
             </File>
             <File>
+              <FileName>ethernet_config.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/ethernet_config.c</FilePath>
+            </File>
+            <File>
               <FileName>meter.c</FileName>
               <FileType>1</FileType>
               <FilePath>../App/meter.c</FilePath>
@@ -1669,6 +1674,11 @@
               <FileName>rf_calibration.c</FileName>
               <FileType>1</FileType>
               <FilePath>../App/rf_calibration.c</FilePath>
+            </File>
+            <File>
+              <FileName>meter_runtime.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/meter_runtime.c</FilePath>
             </File>
             <File>
               <FileName>meter_task.c</FileName>

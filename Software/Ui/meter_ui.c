@@ -1,19 +1,23 @@
 #include "meter_ui.h"
 #include "meter.h"
 #include "meter_dialog.h"
+#include "meter_runtime.h"
 #include "st7789.h"
 #include "ui_widgets.h"
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 enum {
     HEADER_HEIGHT = 26,
     MAIN_BOTTOM = 164,
     STRIP_BOTTOM = 200,
-    BAR_SEGMENTS = METER_RANGE_MAX_DBM - METER_RANGE_MIN_DBM,
+    BAR_SEGMENTS = 35,
+    TREND_SCALE = 1000,
     BAR_FIRST_X = 4,
     BAR_PITCH = 9,
     BAR_SEGMENT_WIDTH = 7,
+    BAR_LAST_X = BAR_FIRST_X + (BAR_SEGMENTS - 1) * BAR_PITCH + BAR_SEGMENT_WIDTH - 1,
     BAR_PEAK_WIDTH = 2,
     BATTERY_CELLS = 4,
     BATTERY_CELL_WIDTH = 5,
@@ -32,11 +36,12 @@ enum {
     OVERLOAD_FG = 0xFF3B3B,
     TILE_BG = 0x1A1A1A,
     DIVIDER = 0x262626,
+    DISPLAY_DECIMAL_PLACES = 8,
 };
 
 typedef struct {
     const char *unit;
-    float scale;
+    double scale;
 } LinearRange;
 
 typedef enum { BATTERY_MARK_NONE, BATTERY_MARK_UNKNOWN, BATTERY_MARK_CHARGING } BatteryMark;
@@ -49,8 +54,9 @@ typedef struct {
 } BatteryIcon;
 
 static const LinearRange linear_ranges[] = {
-    { "pW", 1.0e-12f }, { "nW", 1.0e-9f }, { "uW", 1.0e-6f },
-    { "mW", 1.0e-3f }, { "W", 1.0f },
+    { "aW", 1.0e-18 }, { "fW", 1.0e-15 }, { "pW", 1.0e-12 },
+    { "nW", 1.0e-9 }, { "uW", 1.0e-6 }, { "mW", 1.0e-3 },
+    { "W", 1.0 }, { "kW", 1.0e3 }, { "MW", 1.0e6 },
 };
 
 static struct {
@@ -64,7 +70,11 @@ static struct {
     lv_obj_t *unit;
     lv_obj_t *secondary;
     lv_obj_t *bar;
+    lv_obj_t *bar_lower;
+    lv_obj_t *bar_upper;
     lv_obj_t *trend;
+    lv_obj_t *trend_lower;
+    lv_obj_t *trend_upper;
     lv_obj_t *chart;
     lv_chart_series_t *series;
     lv_obj_t *minimum;
@@ -79,38 +89,113 @@ static struct {
     unsigned min_range;
     unsigned max_range;
     bool show_trend;
-    bool range_readout;
 } ui;
 
-static float bound_to_meter_range(float dbm)
+static unsigned linear_range_for(double watts, unsigned index)
 {
-    if (dbm < METER_RANGE_MIN_DBM) {
-        return METER_RANGE_MIN_DBM;
+    while (index + 1 < sizeof(linear_ranges) / sizeof(linear_ranges[0]) &&
+           watts >= linear_ranges[index + 1].scale) {
+        ++index;
     }
-    if (dbm > METER_RANGE_MAX_DBM) {
-        return METER_RANGE_MAX_DBM;
+    while (index > 0 && watts < 0.980 * linear_ranges[index].scale) {
+        --index;
     }
-    return dbm;
+    return index;
 }
 
-static void format_linear(char *text, size_t size, float dbm, unsigned *index, bool with_unit)
+static int decimal_places(double value, int digits)
 {
-    const float watts = powf(10.0f, (dbm - 30.0f) / 10.0f);
-    while (*index + 1 < sizeof(linear_ranges) / sizeof(linear_ranges[0]) &&
-           watts >= 1000.0f * linear_ranges[*index].scale) {
-        ++*index;
+    return value != 0.0 && isfinite(value) ? digits - 1 - (int)floor(log10(fabs(value))) : 0;
+}
+
+static void group_decimal(char *text, size_t size, const char *number)
+{
+    char grouped[28];
+    char *write = grouped;
+    if (*number == '-') {
+        *write++ = *number++;
     }
-    while (*index > 0 && watts < 0.980f * linear_ranges[*index].scale) {
-        --*index;
+    const char *point = strchr(number, '.');
+    const size_t whole_digits = point != NULL ? (size_t)(point - number) : strlen(number);
+    for (size_t i = 0; i < whole_digits; ++i) {
+        if (i != 0 && (whole_digits - i) % 3 == 0) {
+            *write++ = ',';
+        }
+        *write++ = number[i];
     }
-    const LinearRange *range = &linear_ranges[*index];
-    const float value = watts / range->scale;
-    const int decimals = value >= 1000.0f ? 0 : value >= 100.0f ? 1 : value >= 10.0f ? 2 : 3;
-    if (with_unit) {
-        snprintf(text, size, "%.*f %s", decimals, (double)value, range->unit);
+    snprintf(write, sizeof(grouped) - (size_t)(write - grouped), "%s", point != NULL ? point : "");
+    snprintf(text, size, "%s", grouped);
+}
+
+static void format_decimal(char *text, size_t size, double value, int decimals, bool trim)
+{
+    const double magnitude = fabs(value);
+    /* These bounds limit the displayed digits only. */
+    if (magnitude > 999999999.0) {
+        snprintf(text, size, "%s", value < 0.0 ? "<-999,999,999" : ">999,999,999");
+        return;
+    }
+    if (decimals > DISPLAY_DECIMAL_PLACES && magnitude > 0.0 && magnitude < 1.0e-8) {
+        snprintf(text, size, "%s", value < 0.0 ? ">-0.00000001" : "<0.00000001");
+        return;
+    }
+    if (decimals < 0) {
+        const double step = pow(10.0, -decimals);
+        value = round(value / step) * step;
+        decimals = 0;
+    }
+    char number[24];
+    snprintf(number, sizeof(number), "%.*f", LV_MIN(decimals, DISPLAY_DECIMAL_PLACES), value);
+    if (trim && decimals > 0) {
+        char *point = strchr(number, '.');
+        if (point != NULL) {
+            char *end = number + strlen(number);
+            while (end > point + 1 && end[-1] == '0') {
+                --end;
+            }
+            *(end == point + 1 ? point : end) = '\0';
+        }
+    }
+    group_decimal(text, size, number);
+}
+
+static void format_reading(char *text, size_t size, double level, MeterUnit unit,
+                           unsigned *linear_range, unsigned resolution, bool with_unit)
+{
+    char number[24];
+    const char *symbol = meter_unit_symbol(unit);
+    if (unit == METER_UNIT_WATTS) {
+        const double watts = meter_value_from_log(level, unit);
+        *linear_range = linear_range_for(watts, *linear_range);
+        const LinearRange *range = &linear_ranges[*linear_range];
+        const double value = watts / range->scale;
+        format_decimal(number, sizeof(number), value, decimal_places(value, resolution), false);
+        symbol = range->unit;
+    } else if (unit == METER_UNIT_PERCENT) {
+        const double percent = meter_value_from_log(level, unit);
+        format_decimal(number, sizeof(number), percent, decimal_places(percent, resolution), true);
     } else {
-        snprintf(text, size, "%.*f", decimals, (double)value);
+        snprintf(number, sizeof(number), "%+.*f", (int)resolution - 1, level);
     }
+    snprintf(text, size, "%s%s%s", number, with_unit ? " " : "", with_unit ? symbol : "");
+}
+
+static lv_coord_t text_width(const char *text, const lv_font_t *font)
+{
+    return lv_txt_get_width(text, strlen(text), font, 0, LV_TEXT_FLAG_NONE);
+}
+
+static void set_text_font(lv_obj_t *label, const lv_font_t *font)
+{
+    if (lv_obj_get_style_text_font(label, LV_PART_MAIN) != font) {
+        lv_obj_set_style_text_font(label, font, 0);
+    }
+}
+
+static double scale_position(const MeterSettings *settings, double probe_dbm)
+{
+    return meter_scale_fraction(meter_display_scale(settings),
+                                meter_corrected_level(settings, probe_dbm, settings->relative_enabled));
 }
 
 static void draw_charge_mark(lv_draw_ctx_t *draw, const lv_area_t *body, uint32_t foreground)
@@ -232,22 +317,58 @@ static void add_readout(lv_obj_t *screen)
     lv_obj_align(ui.secondary, LV_ALIGN_TOP_MID, 0, 123);
 }
 
+static int relative_bar_segment(MeterScale scale, double level)
+{
+    if (level < scale.lower) {
+        return -1;
+    }
+    if (level > scale.upper) {
+        return BAR_SEGMENTS;
+    }
+    return (int)lround(meter_scale_fraction(scale, level) * (BAR_SEGMENTS - 1));
+}
+
 static void draw_bar_segments(lv_event_t *event)
 {
     const MeterStatus *meter = meter_status();
+    const MeterSettings *settings = &meter->settings;
     const RfPowerReading reading = meter->reading;
-    const unsigned lit = reading.status == RF_POWER_VALID || reading.status == RF_POWER_ABOVE ?
-        (unsigned)(bound_to_meter_range(reading.dbm) - METER_RANGE_MIN_DBM) : 0;
+    const bool relative = settings->relative_enabled;
+    const bool referenced = !relative || settings->reference_valid;
+    const MeterScale scale = meter_display_scale(settings);
+    const double level = meter_corrected_level(settings, reading.dbm, relative);
+    const bool valid = referenced && reading.status == RF_POWER_VALID;
+    const int reference = relative && referenced ? relative_bar_segment(scale, 0.0) : -1;
+    int first_lit = 0;
+    int past_lit = 0;
+    if (relative && valid) {
+        const int sample = relative_bar_segment(scale, level);
+        if (sample < reference) {
+            first_lit = sample;
+            past_lit = reference;
+        } else {
+            first_lit = reference + 1;
+            past_lit = sample + 1;
+        }
+    } else if (!relative && (valid || reading.status == RF_POWER_ABOVE)) {
+        past_lit = (int)(meter_scale_fraction(scale, level) * BAR_SEGMENTS);
+    }
     lv_draw_ctx_t *draw = lv_event_get_draw_ctx(event);
     lv_draw_rect_dsc_t rectangle;
     lv_draw_rect_dsc_init(&rectangle);
     lv_area_t bounds;
     lv_obj_get_coords(lv_event_get_target(event), &bounds);
 
-    for (unsigned index = 0; index < BAR_SEGMENTS; ++index) {
+    for (int index = 0; index < BAR_SEGMENTS; ++index) {
         uint32_t color = 0x1B1B1B;
-        if (index < lit) {
-            color = meter->hold ? 0x5A5A5A : index < 24 ? 0x58C975 : index < 31 ? UI_AMBER : 0xE03C3C;
+        if (index >= first_lit && index < past_lit) {
+            if (meter->hold) {
+                color = 0x5A5A5A;
+            } else if (relative || index < 24) {
+                color = 0x58C975;
+            } else {
+                color = index < 31 ? UI_AMBER : 0xE03C3C;
+            }
         }
         const lv_coord_t x = bounds.x1 + BAR_FIRST_X + index * BAR_PITCH;
         const lv_area_t segment = { x, bounds.y1 + 4, x + BAR_SEGMENT_WIDTH - 1, bounds.y1 + 16 };
@@ -255,13 +376,32 @@ static void draw_bar_segments(lv_event_t *event)
         lv_draw_rect(draw, &rectangle, &segment);
     }
 
-    if (meter->stats_valid) {
-        const float peak = bound_to_meter_range(meter->max_probe_dbm) - METER_RANGE_MIN_DBM;
-        const int travel = (BAR_SEGMENTS - 1) * BAR_PITCH + BAR_SEGMENT_WIDTH - BAR_PEAK_WIDTH;
-        const lv_coord_t x = bounds.x1 + BAR_FIRST_X + (lv_coord_t)(peak * travel / BAR_SEGMENTS);
+    const int travel = BAR_LAST_X - BAR_FIRST_X + 1 - BAR_PEAK_WIDTH;
+    if (reference >= 0 && reference < BAR_SEGMENTS) {
+        const double position = meter_scale_fraction(scale, 0.0);
+        const lv_coord_t x = bounds.x1 + BAR_FIRST_X + (lv_coord_t)(position * travel);
+        const lv_area_t marker = { x, bounds.y1 + 3, x, bounds.y1 + 17 };
+        rectangle.bg_color = lv_color_hex(UI_MUTED);
+        lv_draw_rect(draw, &rectangle, &marker);
+    }
+
+    if (meter->stats_valid && referenced) {
+        const double peak = scale_position(settings, meter->max_probe_dbm);
+        const lv_coord_t x = bounds.x1 + BAR_FIRST_X + (lv_coord_t)(peak * travel);
         const lv_area_t marker = { x, bounds.y1 + 2, x + BAR_PEAK_WIDTH - 1, bounds.y1 + 18 };
         rectangle.bg_color = lv_color_white();
         lv_draw_rect(draw, &rectangle, &marker);
+    }
+
+    if (valid && (level < scale.lower || level > scale.upper)) {
+        const bool below = level < scale.lower;
+        const lv_coord_t tip = bounds.x1 + (below ? BAR_FIRST_X : BAR_LAST_X);
+        const lv_coord_t base = tip + (below ? 6 : -6);
+        const lv_point_t arrow[] = {
+            { tip, bounds.y1 + 19 }, { base, bounds.y1 + 17 }, { base, bounds.y1 + 21 },
+        };
+        rectangle.bg_color = lv_color_hex(UI_AMBER);
+        lv_draw_triangle(draw, &rectangle, arrow);
     }
 }
 
@@ -269,12 +409,10 @@ static void add_bar(lv_obj_t *strip)
 {
     ui.bar = ui_box(strip, 0, 0, ST7789_WIDTH, STRIP_BOTTOM - MAIN_BOTTOM, UI_BLACK);
     lv_obj_add_event_cb(ui.bar, draw_bar_segments, LV_EVENT_DRAW_MAIN, NULL);
-    static const char *const scale[] = { "-35", "-25", "-15", "-5", "0" };
-    static const lv_coord_t positions[] = { 4, 88, 177, 269, 307 };
-    for (unsigned index = 0; index < sizeof(scale) / sizeof(scale[0]); ++index) {
-        lv_obj_t *tick = ui_label(ui.bar, scale[index], &lv_font_montserrat_12, UI_MUTED);
-        lv_obj_set_pos(tick, positions[index], 20);
-    }
+    ui.bar_lower = ui_label(ui.bar, "", &lv_font_montserrat_12, UI_MUTED);
+    ui.bar_upper = ui_label(ui.bar, "", &lv_font_montserrat_12, UI_MUTED);
+    lv_obj_align(ui.bar_lower, LV_ALIGN_TOP_LEFT, BAR_FIRST_X, 21);
+    lv_obj_align(ui.bar_upper, LV_ALIGN_TOP_RIGHT, BAR_LAST_X + 1 - ST7789_WIDTH, 21);
 }
 
 static void add_trend(lv_obj_t *strip)
@@ -290,14 +428,15 @@ static void add_trend(lv_obj_t *strip)
     lv_obj_set_style_line_width(ui.chart, 1, LV_PART_ITEMS);
     lv_obj_set_style_size(ui.chart, 0, LV_PART_INDICATOR);
     lv_chart_set_type(ui.chart, LV_CHART_TYPE_LINE);
-    lv_chart_set_range(ui.chart, LV_CHART_AXIS_PRIMARY_Y, METER_RANGE_MIN_DBM * 10,
-                       METER_RANGE_MAX_DBM * 10);
+    lv_chart_set_range(ui.chart, LV_CHART_AXIS_PRIMARY_Y, 0, TREND_SCALE);
     lv_chart_set_div_line_count(ui.chart, 3, 5);
     lv_chart_set_point_count(ui.chart, METER_TREND_CAPACITY);
     ui.series = lv_chart_add_series(ui.chart, lv_color_hex(UI_AMBER), LV_CHART_AXIS_PRIMARY_Y);
 
-    lv_obj_set_pos(ui_label(ui.trend, "0", &lv_font_montserrat_12, UI_MUTED), 6, 1);
-    lv_obj_set_pos(ui_label(ui.trend, "-35", &lv_font_montserrat_12, UI_MUTED), 6, 21);
+    ui.trend_upper = ui_label(ui.trend, "", &lv_font_montserrat_12, UI_MUTED);
+    ui.trend_lower = ui_label(ui.trend, "", &lv_font_montserrat_12, UI_MUTED);
+    lv_obj_set_pos(ui.trend_upper, 6, 1);
+    lv_obj_set_pos(ui.trend_lower, 6, 21);
     lv_obj_align(ui_label(ui.trend, "TREND", &lv_font_montserrat_12, UI_MUTED), LV_ALIGN_TOP_RIGHT, -6, 1);
     ui_show(ui.trend, false);
 }
@@ -392,100 +531,122 @@ static void render_battery(BatteryStatus battery, uint32_t outline)
 static void render_header(const MeterStatus *meter, bool overload, BatteryStatus battery)
 {
     char text[32];
+    const MeterSettings *settings = &meter->settings;
     const uint32_t background = overload ? OVERLOAD_BG : meter->hold ? 0x141414 : UI_AMBER;
     const uint32_t foreground = overload || meter->hold ? UI_TEXT : UI_BLACK;
+    const bool hold_badge = meter->hold && !overload;
     ui_background(ui.header, background);
-    ui_foreground(ui.badge, overload || meter->hold ? UI_TEXT : UI_AMBER);
+    ui_background(ui.badge, hold_badge ? UI_AMBER : UI_BLACK);
+    ui_foreground(ui.badge, hold_badge ? UI_BLACK : overload ? UI_TEXT : UI_AMBER);
     ui_foreground(ui.frequency, foreground);
     ui_foreground(ui.header_settings, foreground);
     render_battery(battery, foreground);
     ui_text(ui.badge, overload ? "OVLD" : meter->hold ? "HOLD" : "RUN");
 
-    const unsigned frequency_mhz = (unsigned)(meter->frequency_hz / 1.0e6 + 0.5);
+    const unsigned frequency_mhz = (unsigned)(settings->frequency_hz / 1.0e6 + 0.5);
     if (frequency_mhz % 10 == 0) {
         snprintf(text, sizeof(text), "%u.%02u GHz", frequency_mhz / 1000, frequency_mhz / 10 % 100);
     } else {
         snprintf(text, sizeof(text), "%u.%03u GHz", frequency_mhz / 1000, frequency_mhz % 1000);
     }
     ui_text(ui.frequency, text);
-    if (meter->offset_db == 0) {
-        ui_text(ui.header_settings, meter->reading.typical ? "TYP" : "");
+    const char *relative = settings->relative_enabled ? "REL " : "";
+    const char *typical = meter->reading.typical ? "TYP" : "";
+    if (settings->gain_enabled) {
+        char gain[16];
+        format_decimal(gain, sizeof(gain), fabs(settings->gain_db), 2, true);
+        snprintf(text, sizeof(text), "%sOFFS %c%s%s%s", relative,
+                 settings->gain_db < 0.0 ? '-' : '+', gain, *typical != '\0' ? " " : "", typical);
     } else {
-        snprintf(text, sizeof(text), "OFFS %+d.0%s", meter->offset_db,
-                 meter->reading.typical ? "  TYP" : "");
-        ui_text(ui.header_settings, text);
+        snprintf(text, sizeof(text), "%s%s", relative, typical);
     }
+    ui_text(ui.header_settings, text);
 }
 
 static void render_readout(const MeterStatus *meter, bool overload)
 {
-    char text[32];
-    char alternate[24];
+    char text[36];
+    char alternate[28];
     const RfPowerReading reading = meter->reading;
-    const float dbm = reading.dbm + meter->offset_db;
+    const MeterSettings *settings = &meter->settings;
+    const bool relative = settings->relative_enabled;
+    const bool missing_reference = relative && !settings->reference_valid;
+    const MeterUnit unit = meter_display_unit(settings);
+    const double level = meter_corrected_level(settings, reading.dbm, relative);
     const bool below = reading.status == RF_POWER_BELOW;
     const bool above = reading.status == RF_POWER_ABOVE;
     const bool range = below || above;
-    if (ui.range_readout != range) {
-        ui.range_readout = range;
-        lv_obj_set_style_text_font(ui.primary,
-            range ? &lv_font_montserrat_36 : &lv_font_montserrat_48, 0);
-        ui_show(ui.unit, !range);
-    }
-    const uint32_t color = overload ? OVERLOAD_FG : UI_TEXT;
-    ui_foreground(ui.primary, color);
+    const lv_font_t *font = range ? &lv_font_montserrat_36 : &lv_font_montserrat_48;
+    ui_show(ui.unit, !range);
+    ui_foreground(ui.primary, overload ? OVERLOAD_FG : UI_TEXT);
     ui_foreground(ui.unit, overload ? OVERLOAD_FG : UI_AMBER);
-    if (reading.status == RF_POWER_UNAVAILABLE || overload) {
-        ui_text(ui.primary, "--");
-        ui_text(ui.unit, meter->unit == METER_UNIT_DBM ? "dBm" : "W");
-        ui_text(ui.secondary, "");
-        return;
-    }
     if (range) {
-        const char *bound = below ? "< " : "> ";
         ui_text(ui.primary, below ? "UNDER RANGE" : "OVER RANGE");
-        if (meter->unit == METER_UNIT_DBM) {
-            snprintf(text, sizeof(text), "%s%+.2f dBm", bound, (double)dbm);
-        } else {
-            format_linear(alternate, sizeof(alternate), dbm, &ui.primary_range, true);
-            snprintf(text, sizeof(text), "%s%s", bound, alternate);
+        const MeterUnit bound_unit = missing_reference ? settings->power_unit : unit;
+        const double bound_level = missing_reference ?
+            meter_corrected_level(settings, reading.dbm, false) : level;
+        format_reading(alternate, sizeof(alternate), bound_level, bound_unit, &ui.primary_range,
+                       settings->resolution, true);
+        if (alternate[0] == '<' || alternate[0] == '>') {
+            const MeterUnit log_unit = bound_unit == METER_UNIT_PERCENT ? METER_UNIT_DB : METER_UNIT_DBM;
+            format_reading(alternate, sizeof(alternate), bound_level, log_unit, &ui.primary_range,
+                           settings->resolution, true);
         }
-        ui_text(ui.secondary, text);
-        return;
-    }
-    if (meter->unit == METER_UNIT_DBM) {
-        snprintf(text, sizeof(text), "%+.2f", (double)dbm);
-        ui_text(ui.primary, text);
-        ui_text(ui.unit, "dBm");
-        format_linear(alternate, sizeof(alternate), dbm, &ui.secondary_range, true);
-        snprintf(text, sizeof(text), "LIN  %s", alternate);
+        snprintf(text, sizeof(text), "%s %s", below ? "<" : ">", alternate);
+    } else if (reading.status == RF_POWER_UNAVAILABLE || overload || missing_reference) {
+        ui_text(ui.primary, "--");
+        ui_text(ui.unit, meter_unit_symbol(unit));
+        snprintf(text, sizeof(text), "%s", missing_reference ? "SET REL REFERENCE" : "");
     } else {
-        format_linear(text, sizeof(text), dbm, &ui.primary_range, false);
+        format_reading(text, sizeof(text), level, unit, &ui.primary_range, settings->resolution, false);
+        const char *symbol = unit == METER_UNIT_WATTS ? linear_ranges[ui.primary_range].unit :
+                                                       meter_unit_symbol(unit);
+        const lv_coord_t available = ST7789_WIDTH - 23 - text_width(symbol, &lv_font_montserrat_22);
+        if (text_width(text, font) > available) {
+            font = &lv_font_montserrat_36;
+            if (text_width(text, font) > available) {
+                font = &lv_font_montserrat_22;
+            }
+        }
         ui_text(ui.primary, text);
-        ui_text(ui.unit, linear_ranges[ui.primary_range].unit);
-        snprintf(text, sizeof(text), "LOG  %+.2f dBm", (double)dbm);
+        ui_text(ui.unit, symbol);
+        const bool logarithmic = unit == METER_UNIT_DBM || unit == METER_UNIT_DB;
+        const MeterUnit alternate_unit = relative ?
+            (logarithmic ? METER_UNIT_PERCENT : METER_UNIT_DB) :
+            (logarithmic ? METER_UNIT_WATTS : METER_UNIT_DBM);
+        format_reading(alternate, sizeof(alternate), level, alternate_unit, &ui.secondary_range,
+                       settings->resolution, true);
+        snprintf(text, sizeof(text), "%s  %s", logarithmic ? "LIN" : "LOG", alternate);
     }
+    set_text_font(ui.primary, font);
     ui_text(ui.secondary, text);
+}
+
+static void render_stat_value(lv_obj_t *label, const char *text)
+{
+    const lv_coord_t width = lv_obj_get_style_width(lv_obj_get_parent(label), LV_PART_MAIN) - 12;
+    const lv_font_t *font = text_width(text, &lv_font_montserrat_14) <= width ?
+                            &lv_font_montserrat_14 : &lv_font_montserrat_12;
+    set_text_font(label, font);
+    ui_text(label, text);
 }
 
 static void render_tiles(const MeterStatus *meter, AcquisitionTemperature temperature)
 {
-    char text[24];
-    const float minimum = meter->min_probe_dbm + meter->offset_db;
-    const float maximum = meter->max_probe_dbm + meter->offset_db;
-    if (!meter->stats_valid) {
-        ui_text(ui.minimum, "--");
-        ui_text(ui.maximum, "--");
-    } else if (meter->unit == METER_UNIT_DBM) {
-        snprintf(text, sizeof(text), "%+.2f dBm", (double)minimum);
-        ui_text(ui.minimum, text);
-        snprintf(text, sizeof(text), "%+.2f dBm", (double)maximum);
-        ui_text(ui.maximum, text);
+    char text[28];
+    const MeterSettings *settings = &meter->settings;
+    const bool relative = settings->relative_enabled;
+    if (!meter->stats_valid || (relative && !settings->reference_valid)) {
+        render_stat_value(ui.minimum, "--");
+        render_stat_value(ui.maximum, "--");
     } else {
-        format_linear(text, sizeof(text), minimum, &ui.min_range, true);
-        ui_text(ui.minimum, text);
-        format_linear(text, sizeof(text), maximum, &ui.max_range, true);
-        ui_text(ui.maximum, text);
+        const MeterUnit unit = meter_display_unit(settings);
+        format_reading(text, sizeof(text), meter_corrected_level(settings, meter->min_probe_dbm, relative),
+                       unit, &ui.min_range, settings->resolution, true);
+        render_stat_value(ui.minimum, text);
+        format_reading(text, sizeof(text), meter_corrected_level(settings, meter->max_probe_dbm, relative),
+                       unit, &ui.max_range, settings->resolution, true);
+        render_stat_value(ui.maximum, text);
     }
     if (temperature.valid) {
         snprintf(text, sizeof(text), "%.1f \xC2\xB0" "C", temperature.millicelsius / 1000.0);
@@ -497,12 +658,26 @@ static void render_tiles(const MeterStatus *meter, AcquisitionTemperature temper
 
 static void render_trend(const MeterStatus *meter, bool overload)
 {
+    const MeterSettings *settings = &meter->settings;
+    MeterScaleText scale;
+    meter_ui_format_scale(meter_display_scale(settings), meter_display_unit(settings), &scale);
+    ui_text(ui.trend_lower, scale.lower);
+    ui_text(ui.trend_upper, scale.upper);
+    const lv_coord_t lower_width = text_width(scale.lower, &lv_font_montserrat_12);
+    const lv_coord_t upper_width = text_width(scale.upper, &lv_font_montserrat_12);
+    const lv_coord_t chart_x = 14 + LV_MAX(lower_width, upper_width);
+    if (lv_obj_get_x(ui.chart) != chart_x) {
+        lv_obj_set_x(ui.chart, chart_x);
+        lv_obj_set_width(ui.chart, ST7789_WIDTH - chart_x - 4);
+    }
+
     lv_coord_t *points = lv_chart_get_y_array(ui.chart, ui.series);
     const unsigned first = METER_TREND_CAPACITY - meter->trend_count;
+    const bool referenced = !settings->relative_enabled || settings->reference_valid;
     bool changed = false;
     for (unsigned index = 0; index < METER_TREND_CAPACITY; ++index) {
-        const lv_coord_t point = index < first ? LV_CHART_POINT_NONE :
-                                 (lv_coord_t)(bound_to_meter_range(meter_trend_at(index - first)) * 10.0f);
+        const lv_coord_t point = index < first || !referenced ? LV_CHART_POINT_NONE :
+            (lv_coord_t)(scale_position(settings, meter_trend_at(index - first)) * TREND_SCALE);
         if (points[index] != point) {
             points[index] = point;
             changed = true;
@@ -514,6 +689,51 @@ static void render_trend(const MeterStatus *meter, bool overload)
     } else if (changed) {
         lv_chart_refresh(ui.chart);
     }
+}
+
+static void format_scale_endpoint(char *text, size_t size, double value, const char *unit, int digits)
+{
+    char number[24];
+    format_decimal(number, sizeof(number), value, LV_MAX(0, decimal_places(value, digits)), true);
+    snprintf(text, size, "%s %s", number, unit);
+}
+
+void meter_ui_format_scale(MeterScale scale, MeterUnit unit, MeterScaleText *text)
+{
+    double lower = meter_value_from_log(scale.lower, unit);
+    double upper = meter_value_from_log(scale.upper, unit);
+    const char *lower_unit = meter_unit_symbol(unit);
+    const char *upper_unit = lower_unit;
+    if (unit == METER_UNIT_WATTS) {
+        const LinearRange *upper_range = &linear_ranges[linear_range_for(upper, 0)];
+        const LinearRange *lower_range = lower == 0.0 || lower >= 0.1 * upper_range->scale ?
+                                         upper_range : &linear_ranges[linear_range_for(lower, 0)];
+        lower /= lower_range->scale;
+        upper /= upper_range->scale;
+        lower_unit = lower_range->unit;
+        upper_unit = upper_range->unit;
+    }
+    format_scale_endpoint(text->lower, sizeof(text->lower), lower, lower_unit, 3);
+    format_scale_endpoint(text->upper, sizeof(text->upper), upper, upper_unit, 3);
+    if (upper > lower && strcmp(text->lower, text->upper) == 0) {
+        const double magnitude = fmax(fabs(lower), fabs(upper));
+        const double span = upper - lower;
+        const int digits = 2 + (int)fmin(10.0, ceil(log10(magnitude / span)));
+        format_scale_endpoint(text->lower, sizeof(text->lower), lower, lower_unit, digits);
+        format_scale_endpoint(text->upper, sizeof(text->upper), upper, upper_unit, digits);
+    }
+}
+
+static void render_bar(const MeterSettings *settings)
+{
+    MeterScaleText scale;
+    meter_ui_format_scale(meter_display_scale(settings), meter_display_unit(settings), &scale);
+    ui_text(ui.bar_lower, scale.lower);
+    ui_text(ui.bar_upper, scale.upper);
+    lv_area_t bar_pixels;
+    lv_obj_get_coords(ui.bar, &bar_pixels);
+    bar_pixels.y2 = bar_pixels.y1 + 21;
+    lv_obj_invalidate_area(ui.bar, &bar_pixels);
 }
 
 void meter_ui_render(AcquisitionTemperature temperature, BatteryStatus battery)
@@ -528,21 +748,30 @@ void meter_ui_render(AcquisitionTemperature temperature, BatteryStatus battery)
     if (ui.show_trend) {
         render_trend(meter, overload);
     } else {
-        lv_area_t bar_pixels;
-        lv_obj_get_coords(ui.bar, &bar_pixels);
-        bar_pixels.y2 = bar_pixels.y1 + 18;
-        lv_obj_invalidate_area(ui.bar, &bar_pixels);
+        render_bar(&meter->settings);
     }
 }
 
-MeterUiAction meter_ui_handle_key(BoardKey key)
+MeterUiAction meter_ui_handle_key(BoardKey key, bool long_press)
 {
     MeterUiAction action = METER_UI_NONE;
-    if (ui.splash != NULL || meter_dialog_handle_key(key, &action)) {
+    if (ui.splash != NULL || meter_dialog_handle_key(key, long_press, &action)) {
         return action;
     }
 
+    const MeterSettings *settings = &meter_status()->settings;
     switch (key) {
+    case BOARD_KEY_UP:
+    case BOARD_KEY_DOWN:
+        if (settings->relative_enabled) {
+            meter_runtime_change((MeterChange){ .setting = METER_SET_RATIO_UNIT,
+                .data.value = settings->ratio_unit == METER_UNIT_DB ? METER_UNIT_PERCENT : METER_UNIT_DB });
+            meter_ui_show_reference_hint();
+        } else {
+            meter_runtime_change((MeterChange){ .setting = METER_SET_POWER_UNIT,
+                .data.value = settings->power_unit == METER_UNIT_DBM ? METER_UNIT_WATTS : METER_UNIT_DBM });
+        }
+        break;
     case BOARD_KEY_HOLD:
         meter_toggle_hold();
         break;
@@ -553,8 +782,14 @@ MeterUiAction meter_ui_handle_key(BoardKey key)
         ui_show(ui.trend, ui.show_trend);
         break;
     case BOARD_KEY_ENTER:
-        meter_clear_stats();
-        meter_ui_show_message("MIN / MAX RESET", TOAST_MS);
+        if (long_press) {
+            meter_clear_stats();
+            meter_ui_show_message("MIN / MAX RESET");
+        } else if (settings->relative_enabled) {
+            meter_ui_capture_reference();
+        } else {
+            meter_ui_show_message("Long-press to reset MIN/MAX");
+        }
         break;
     default:
         break;
@@ -562,11 +797,24 @@ MeterUiAction meter_ui_handle_key(BoardKey key)
     return action;
 }
 
-void meter_ui_show_message(const char *message, uint32_t duration_ms)
+void meter_ui_show_message(const char *message)
 {
     ui_text(ui.toast_text, message);
+    lv_obj_move_foreground(ui.toast);
     ui_show(ui.toast, true);
-    lv_timer_set_period(ui.toast_timer, duration_ms);
     lv_timer_reset(ui.toast_timer);
     lv_timer_resume(ui.toast_timer);
+}
+
+void meter_ui_show_reference_hint(void)
+{
+    meter_ui_show_message("Press ENTER to set reference");
+}
+
+bool meter_ui_capture_reference(void)
+{
+    const bool captured = meter_runtime_change((MeterChange){ .setting = METER_CAPTURE_REFERENCE }) ==
+                          METER_CHANGE_OK;
+    meter_ui_show_message(captured ? "REL REFERENCE SET" : "NO VALID LIVE READING");
+    return captured;
 }

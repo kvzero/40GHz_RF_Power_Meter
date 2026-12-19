@@ -20,64 +20,29 @@ enum {
 
 static uint32_t dhcp_buffer[DHCP_MESSAGE_CAPACITY / sizeof(uint32_t)];
 static uint32_t dhcp_last_second;
-static EthernetConfig configuration = {
-    .mode = ETHERNET_ADDRESS_DHCP,
-    .ip = {192, 168, 77, 2},
-    .subnet = {255, 255, 255, 0},
-};
 static EthernetStatus status;
-static bool configuration_pending;
 
-EthernetConfig ethernet_config(void)
+void ethernet_mac(uint8_t mac[6])
 {
-    taskENTER_CRITICAL();
-    const EthernetConfig snapshot = configuration;
-    taskEXIT_CRITICAL();
-    return snapshot;
-}
-
-bool ethernet_config_equal(const EthernetConfig *a, const EthernetConfig *b)
-{
-    return a->mode == b->mode &&
-           memcmp(a->ip, b->ip, sizeof(a->ip)) == 0 &&
-           memcmp(a->subnet, b->subnet, sizeof(a->subnet)) == 0 &&
-           memcmp(a->gateway, b->gateway, sizeof(a->gateway)) == 0;
-}
-
-void ethernet_set_config(const EthernetConfig *settings)
-{
-    taskENTER_CRITICAL();
-    if (!ethernet_config_equal(&configuration, settings)) {
-        configuration = *settings;
-        configuration_pending = true;
-    }
-    taskEXIT_CRITICAL();
+    w5500_port_mac(mac);
 }
 
 EthernetStatus ethernet_status(void)
 {
     taskENTER_CRITICAL();
     EthernetStatus snapshot = status;
-    snapshot.applying = configuration_pending;
     taskEXIT_CRITICAL();
+    snapshot.applying = ethernet_pending_restart(NULL);
     return snapshot;
 }
 
-static EthernetConfig take_config(void)
+static bool service_restart(void)
 {
-    taskENTER_CRITICAL();
-    const EthernetConfig settings = configuration;
-    configuration_pending = false;
-    taskEXIT_CRITICAL();
-    return settings;
-}
-
-static bool config_pending(void)
-{
-    taskENTER_CRITICAL();
-    const bool pending = configuration_pending;
-    taskEXIT_CRITICAL();
-    return pending;
+    EthernetRestart request;
+    return ethernet_pending_restart(&request) &&
+           !scpi_reply_waiting(request.after) &&
+           !vxi11_reply_sending(request.after.session) &&
+           ethernet_take_restart(request.sequence);
 }
 
 static void publish_status(EthernetAddressStatus address_status, const wiz_NetInfo *settings)
@@ -100,7 +65,7 @@ static bool link_up(void)
 
 static bool service_session(void)
 {
-    if (config_pending() || !link_up()) {
+    if (!link_up() || service_restart()) {
         return false;
     }
     switch (status.address_status) {
@@ -186,7 +151,7 @@ static uint32_t start_dhcp(void)
     return dhcp_last_second;
 }
 
-static void run_dhcp(const AutoIpSession *auto_ip)
+static void run_dhcp(const AutoIpSession *auto_ip, bool use_auto_ip)
 {
     uint32_t started = start_dhcp();
     reg_dhcp_cbfunc(apply_dhcp_address, apply_dhcp_address, dhcp_address_conflict);
@@ -200,7 +165,7 @@ static void run_dhcp(const AutoIpSession *auto_ip)
             started = start_dhcp();
             continue;
         }
-        if (!leased && now - started >= DHCP_STARTUP_MS) {
+        if (use_auto_ip && !leased && now - started >= DHCP_STARTUP_MS) {
             AutoIpSession fallback = *auto_ip;
             fallback.active = service_dhcp_fallback;
             DHCP_set_acquisition_transport(&auto_ip_dhcp_transport);
@@ -245,34 +210,36 @@ static void run_static(const EthernetConfig *config)
 void ethernet_run(void)
 {
     const wiz_NetInfo unassigned = { .dhcp = NETINFO_DHCP };
-    if (!w5500_port_start(&unassigned)) {
+    while (!w5500_port_start(&unassigned)) {
         publish_status(ETHERNET_UNAVAILABLE, NULL);
-        return;
+        while (!service_restart()) {
+            osDelay(LINK_POLL_TICKS);
+        }
     }
 
     uint8_t mac[6];
     getSHAR(mac);
     const AutoIpSession auto_ip = { mac, service_session, apply_auto_ip };
     for (;;) {
-        const EthernetConfig config = take_config();
+        service_restart();
         if (!link_up()) {
             publish_status(ETHERNET_LINK_DOWN, NULL);
-            while (!link_up() && !config_pending()) {
+            while (!link_up()) {
+                service_restart();
                 osDelay(LINK_POLL_TICKS);
             }
         }
-        if (config_pending()) {
-            continue;
-        }
 
+        const EthernetConfig config = ethernet_applied_config();
         if (config.mode == ETHERNET_ADDRESS_STATIC) {
             run_static(&config);
-        } else if (config.mode == ETHERNET_ADDRESS_DHCP) {
-            run_dhcp(&auto_ip);
+        } else if (config.mode & ETHERNET_ADDRESS_DHCP_ONLY) {
+            run_dhcp(&auto_ip, (config.mode & ETHERNET_ADDRESS_AUTO_IP) != 0);
         } else {
             auto_ip_run(&auto_ip);
         }
         clear_ipv4();
+        publish_status(link_up() ? ETHERNET_RESTARTING : ETHERNET_LINK_DOWN, NULL);
         osDelay(LINK_POLL_TICKS);
     }
 }

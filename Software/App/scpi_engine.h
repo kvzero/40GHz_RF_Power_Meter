@@ -17,6 +17,9 @@ typedef struct {
 /** Zero-initialize transport-owned storage and keep it alive for the SCPI worker's lifetime. */
 typedef struct {
     uint32_t session;
+    uint32_t submitted_program;
+    uint32_t completed_program;
+    uint32_t reply_started_ms;
     bool reply_ready;
     bool output_pending;
     ScpiReply reply;
@@ -28,8 +31,16 @@ typedef struct {
     uint32_t generation;
 } ScpiSession;
 
+/** Delays a connection change until the initiating program and its reply are complete. */
+typedef struct {
+    ScpiSession session;
+    uint32_t program;
+} ScpiReplyFence;
+
 ScpiSession scpi_request_session(void);
 bool scpi_session_is_open(ScpiSession session);
+ScpiReplyFence scpi_request_reply_fence(void);
+bool scpi_reply_waiting(ScpiReplyFence fence);
 
 void scpi_engine_create(void);
 
