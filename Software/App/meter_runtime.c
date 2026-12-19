@@ -1,6 +1,7 @@
 #include "meter_runtime.h"
 #include "adc_units.h"
 #include "rf_calibration.h"
+#include "settings_store.h"
 
 enum { SAMPLE_PERIOD_MS = 166 };
 
@@ -76,9 +77,18 @@ MeterChangeResult meter_runtime_change(MeterChange change)
     return result;
 }
 
+MeterChangeResult meter_runtime_panel_change(MeterChange change)
+{
+    const MeterChangeResult result = meter_runtime_change(change);
+    if (result == METER_CHANGE_OK) {
+        settings_store_save_panel(change, &meter_status()->settings);
+    }
+    return result;
+}
+
 void meter_runtime_init(uint32_t now_ms, BatteryStatus battery)
 {
-    meter_init();
+    meter_init(settings_store_startup()->meter);
     live.frequency_hz = meter_status()->settings.frequency_hz;
     live.calibration_sequence = rf_calibration_sequence();
     live.awaiting_sample = false;

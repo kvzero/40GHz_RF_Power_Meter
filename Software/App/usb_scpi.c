@@ -4,6 +4,7 @@
 #include "device/usbd_pvt.h"
 #include "main.h"
 #include "scpi_engine.h"
+#include "settings_store.h"
 #include "task.h"
 #include "tusb.h"
 #include "usb_fs.h"
@@ -319,6 +320,7 @@ static void run_usb(void *argument)
                 osDelay(USB_RECONNECT_DELAY_MS);
             }
             descriptor_mode = requested.mode;
+            settings_store_save_usb(descriptor_mode);
         }
 
         if (usb_fs_vbus_present()) {
@@ -350,6 +352,8 @@ static void run_usb(void *argument)
 
 void usb_scpi_task_create(void)
 {
+    selected.mode = settings_store_startup()->usb;
+    descriptor_mode = selected.mode;
     static const osThreadAttr_t attributes = {
         .name = "usb",
         .stack_size = USB_TASK_STACK_BYTES,

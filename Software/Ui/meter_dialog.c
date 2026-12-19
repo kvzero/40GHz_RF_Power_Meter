@@ -412,7 +412,7 @@ static void frequency_key(BoardKey key)
         dialog.frequency_draft_mhz = (uint16_t)draft;
     } else if (key == BOARD_KEY_ENTER || key == BOARD_KEY_FREQ || key == BOARD_KEY_MENU) {
         if (dialog.frequency_draft_mhz != dialog.frequency_initial_mhz) {
-            meter_runtime_change((MeterChange){ .setting = METER_SET_FREQUENCY,
+            meter_runtime_panel_change((MeterChange){ .setting = METER_SET_FREQUENCY,
                 .data.value = dialog.frequency_draft_mhz * 1.0e6 });
         }
         if (key == BOARD_KEY_MENU) {
@@ -606,7 +606,7 @@ static bool finish_edit(MenuItem item)
 
     const bool suggest_reference = item == ITEM_REL_MODE && value != 0.0 &&
                                    !meter_status()->settings.relative_enabled;
-    if (meter_runtime_change(change) != METER_CHANGE_OK) {
+    if (meter_runtime_panel_change(change) != METER_CHANGE_OK) {
         /* SCPI may have moved the other limit while this value was being edited. */
         dialog.value_initial = editable_value(item);
         dialog.value_draft = dialog.value_initial;

@@ -1681,6 +1681,11 @@
               <FilePath>../App/meter_runtime.c</FilePath>
             </File>
             <File>
+              <FileName>settings_store.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/settings_store.c</FilePath>
+            </File>
+            <File>
               <FileName>meter_task.c</FileName>
               <FileType>1</FileType>
               <FilePath>../App/meter_task.c</FilePath>
@@ -1744,6 +1749,11 @@
               <FileName>w5500_port.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Bsp/w5500_port.c</FilePath>
+            </File>
+            <File>
+              <FileName>eeprom.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Bsp/eeprom.c</FilePath>
             </File>
           </Files>
         </Group>

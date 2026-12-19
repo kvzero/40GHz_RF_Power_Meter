@@ -12,7 +12,7 @@ typedef enum {
 
 void usb_scpi_task_create(void);
 
-/** Return the panel's selected USB mode. The setting is held in RAM. */
+/** Return the panel's selected USB mode, which may be awaiting re-enumeration. */
 UsbScpiMode usb_scpi_mode(void);
 
 /** Select a class. The USB task drains the requesting reply before re-enumeration. */

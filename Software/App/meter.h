@@ -83,7 +83,8 @@ typedef struct {
     uint8_t trend_count;
 } MeterStatus;
 
-void meter_init(void);
+MeterSettings meter_default_settings(void);
+void meter_init(MeterSettings settings);
 const MeterStatus *meter_status(void);
 
 /** Accept calibrated detector power before user offset. HOLD freezes the visible sample. */

@@ -11,19 +11,22 @@ MeterScale meter_default_scale(bool relative)
     return relative ? (MeterScale){ -20, 20 } : (MeterScale){ -35, 0 };
 }
 
-void meter_init(void)
+MeterSettings meter_default_settings(void)
 {
-    status = (MeterStatus){
-        .settings = {
-            .frequency_hz = METER_FREQ_DEFAULT_HZ,
-            .expected_dbm = METER_EXPECTED_DEFAULT_DBM,
-            .resolution = METER_RESOLUTION_DEFAULT,
-            .power_unit = METER_UNIT_DBM,
-            .ratio_unit = METER_UNIT_DB,
-            .power_scale = meter_default_scale(false),
-            .relative_scale = meter_default_scale(true),
-        },
+    return (MeterSettings){
+        .frequency_hz = METER_FREQ_DEFAULT_HZ,
+        .expected_dbm = METER_EXPECTED_DEFAULT_DBM,
+        .resolution = METER_RESOLUTION_DEFAULT,
+        .power_unit = METER_UNIT_DBM,
+        .ratio_unit = METER_UNIT_DB,
+        .power_scale = meter_default_scale(false),
+        .relative_scale = meter_default_scale(true),
     };
+}
+
+void meter_init(MeterSettings settings)
+{
+    status = (MeterStatus){ .settings = settings };
     history_next = 0;
     ++settings_revision;
 }
@@ -225,7 +228,7 @@ MeterChangeResult meter_apply_change(MeterChange change)
         settings->relative_enabled = change.data.configuration.relative;
         break;
     case METER_RESET:
-        meter_init();
+        meter_init(meter_default_settings());
         return METER_CHANGE_OK;
     }
     ++settings_revision;

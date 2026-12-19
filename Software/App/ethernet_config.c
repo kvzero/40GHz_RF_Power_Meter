@@ -1,17 +1,28 @@
 #include "ethernet.h"
 #include "FreeRTOS.h"
+#include "settings_store.h"
 #include "task.h"
 #include <string.h>
 
-#define DEFAULT_CONFIG { .mode = ETHERNET_ADDRESS_DHCP, .ip = {192, 168, 77, 2}, \
-                         .subnet = {255, 255, 255, 0} }
-static EthernetConfig staged = DEFAULT_CONFIG;
-static EthernetConfig applied = DEFAULT_CONFIG;
-#undef DEFAULT_CONFIG
+static EthernetConfig staged;
+static EthernetConfig applied;
 
 static EthernetConfig restart_config;
 static EthernetRestart restart_request;
 static bool restart_pending;
+
+EthernetConfig ethernet_default_config(void)
+{
+    return (EthernetConfig){ .mode = ETHERNET_ADDRESS_DHCP, .ip = {192, 168, 77, 2},
+                             .subnet = {255, 255, 255, 0} };
+}
+
+void ethernet_config_init(EthernetConfig config)
+{
+    staged = config;
+    applied = config;
+    restart_pending = false;
+}
 
 EthernetConfig ethernet_config(void)
 {
@@ -69,7 +80,7 @@ EthernetConfigResult ethernet_stage_address(EthernetField field, const uint8_t a
     return ETHERNET_CONFIG_OK;
 }
 
-static EthernetConfigResult validate(const EthernetConfig *config)
+EthernetConfigResult ethernet_validate_config(const EthernetConfig *config)
 {
     if (config->mode == ETHERNET_ADDRESS_STATIC) {
         static const uint8_t zero[4] = {0};
@@ -95,7 +106,7 @@ static void queue_restart(ScpiReplyFence after)
 EthernetConfigResult ethernet_restart(ScpiReplyFence after)
 {
     taskENTER_CRITICAL();
-    const EthernetConfigResult result = validate(&staged);
+    const EthernetConfigResult result = ethernet_validate_config(&staged);
     if (result == ETHERNET_CONFIG_OK) {
         queue_restart(after);
     }
@@ -119,7 +130,7 @@ EthernetConfigResult ethernet_apply_edits(const EthernetConfig *original, const 
     if (memcmp(original->gateway, draft->gateway, sizeof(merged.gateway)) != 0) {
         memcpy(merged.gateway, draft->gateway, sizeof(merged.gateway));
     }
-    const EthernetConfigResult result = validate(&merged);
+    const EthernetConfigResult result = ethernet_validate_config(&merged);
     if (result == ETHERNET_CONFIG_OK) {
         staged = merged;
         if ((restart_pending && !ethernet_config_equal(&merged, &restart_config)) ||
@@ -151,5 +162,8 @@ bool ethernet_take_restart(uint32_t sequence)
         restart_pending = false;
     }
     taskEXIT_CRITICAL();
+    if (ready) {
+        settings_store_save_lan(&applied);
+    }
     return ready;
 }

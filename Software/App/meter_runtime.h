@@ -21,5 +21,7 @@ void meter_runtime_update(uint32_t now_ms, bool keys_pressed, BatteryStatus batt
 /** Return the live measurement and its settings, independently of panel HOLD. */
 MeterPowerSample meter_runtime_fetch_power(void);
 MeterChangeResult meter_runtime_change(MeterChange change);
+/** Apply a confirmed panel edit and update its startup value where appropriate. */
+MeterChangeResult meter_runtime_panel_change(MeterChange change);
 
 #endif

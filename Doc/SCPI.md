@@ -17,7 +17,8 @@ When a DHCP lease becomes active, reconnect Ethernet sessions at the new address
 
 Select **MENU > INTERFACE > USB** and choose CDC or USBTMC. Leaving the
 editor applies a changed selection and reconnects USB. Reopen the host session after the
-switch. The mode is held in RAM and startup selects USBTMC. CDC uses `0483:5740`
+switch. Startup restores the last applied USB mode. A blank EEPROM defaults to
+USBTMC. CDC uses `0483:5740`
 and USBTMC uses the development identity `CAFE:4010`.
 
 Terminate Raw TCP and CDC program messages with LF or CRLF. Replies end in
@@ -132,7 +133,15 @@ to apply. Linear units show converted values.
 
 `*RST` restores 10 GHz, dBm, 3 display digits, no gain or relative reference,
 and the default scale bounds. The loaded calibration table and communication
-settings stay active.
+settings stay active. `*RST` affects the current session and leaves the saved
+startup settings intact.
+
+The instrument saves confirmed front-panel frequency, units, offset and display
+scales to EEPROM. SCPI measurement and display setters such as `SENS:FREQ`
+change the active settings in RAM. Saving an offset or scale from the panel
+saves the offset value and state or the corresponding pair of scale bounds.
+Relative reference, relative mode, HOLD, statistics and trend start fresh on
+power-up. A normal shutdown completes any pending settings save.
 
 ## LAN and USB configuration
 
@@ -170,8 +179,8 @@ The restart and USB class commands can be sent as standalone writes. If a
 program message also contains queries, the instrument allows their reply
 to drain before changing the connection. A stale unread SCPI reply stops
 holding the change after two seconds. Reopen the affected session after
-the network restart or USB re-enumeration. These commands store settings
-in RAM.
+the network restart or USB re-enumeration. The instrument saves the applied LAN
+and USB configuration to EEPROM for the next startup.
 
 ## Calibration table
 

@@ -7,6 +7,7 @@
 #include "main.h"
 #include "meter.h"
 #include "rf_calibration.h"
+#include "settings_store.h"
 #include "st7789.h"
 
 enum {
@@ -115,6 +116,7 @@ static void run_meter(void *argument)
         const BoardKeyEvents keys = board_keys_poll(now_ms);
         const BatteryStatus battery = battery_poll(now_ms);
         if (meter_runtime_handle_keys(keys) == METER_UI_SHUTDOWN) {
+            settings_store_flush();
             st7789_set_backlight(0);
             board_power_off();
             osThreadExit();
@@ -122,6 +124,7 @@ static void run_meter(void *argument)
         handle_meter_request();
         meter_runtime_update(now_ms, keys.pressed != 0 || keys.enter_long, battery);
         lv_timer_handler();
+        settings_store_poll(now_ms);
         osDelay(KEY_SCAN_MS);
     }
 }

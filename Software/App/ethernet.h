@@ -51,10 +51,13 @@ void ethernet_run(void);
 EthernetStatus ethernet_status(void);
 void ethernet_mac(uint8_t mac[6]);
 
+EthernetConfig ethernet_default_config(void);
+void ethernet_config_init(EthernetConfig config);
 /** Settings selected by the operator and the settings currently used by the network task. */
 EthernetConfig ethernet_config(void);
 EthernetConfig ethernet_applied_config(void);
 bool ethernet_config_equal(const EthernetConfig *a, const EthernetConfig *b);
+EthernetConfigResult ethernet_validate_config(const EthernetConfig *config);
 
 void ethernet_stage_protocol(EthernetAddressMode protocol, bool enabled);
 EthernetConfigResult ethernet_stage_address(EthernetField field, const uint8_t address[4]);

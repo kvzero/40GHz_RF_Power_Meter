@@ -764,11 +764,11 @@ MeterUiAction meter_ui_handle_key(BoardKey key, bool long_press)
     case BOARD_KEY_UP:
     case BOARD_KEY_DOWN:
         if (settings->relative_enabled) {
-            meter_runtime_change((MeterChange){ .setting = METER_SET_RATIO_UNIT,
+            meter_runtime_panel_change((MeterChange){ .setting = METER_SET_RATIO_UNIT,
                 .data.value = settings->ratio_unit == METER_UNIT_DB ? METER_UNIT_PERCENT : METER_UNIT_DB });
             meter_ui_show_reference_hint();
         } else {
-            meter_runtime_change((MeterChange){ .setting = METER_SET_POWER_UNIT,
+            meter_runtime_panel_change((MeterChange){ .setting = METER_SET_POWER_UNIT,
                 .data.value = settings->power_unit == METER_UNIT_DBM ? METER_UNIT_WATTS : METER_UNIT_DBM });
         }
         break;

@@ -29,6 +29,7 @@
 #include "ethernet.h"
 #include "meter_task.h"
 #include "scpi_engine.h"
+#include "settings_store.h"
 #include "usb_scpi.h"
 
 /* USER CODE END Includes */
@@ -105,7 +106,8 @@ void vApplicationMallocFailedHook(void)
   */
 void MX_FREERTOS_Init(void) {
   /* USER CODE BEGIN Init */
-
+  settings_store_init();
+  ethernet_config_init(settings_store_startup()->lan);
   /* USER CODE END Init */
 
   /* USER CODE BEGIN RTOS_MUTEX */
